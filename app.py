@@ -1,10 +1,12 @@
 
 import streamlit as st
-import re
 
-# ---------------------------------
+from analysis.fasta_processor import analyze_fasta
+
+
+# ==========================================
 # PAGE CONFIGURATION
-# ---------------------------------
+# ==========================================
 
 st.set_page_config(
     page_title="ResistScan | AMR Intelligence",
@@ -13,12 +15,14 @@ st.set_page_config(
     initial_sidebar_state="expanded"
 )
 
-# ---------------------------------
-# CUSTOM DESIGN
-# ---------------------------------
+
+# ==========================================
+# CUSTOM CSS
+# ==========================================
 
 st.markdown("""
 <style>
+
 @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
 
 html, body, [class*="css"] {
@@ -46,7 +50,6 @@ html, body, [class*="css"] {
 .hero h1 {
     font-size: 40px;
     color: #F0F7FF;
-    margin-bottom: 10px;
 }
 
 .hero p {
@@ -66,26 +69,7 @@ html, body, [class*="css"] {
     border: 1px solid #263B50;
     border-radius: 14px;
     padding: 20px;
-    min-height: 115px;
-}
-
-.metric-title {
-    color: #8FA7BC;
-    font-size: 13px;
-}
-
-.metric-value {
-    color: #EAF5FF;
-    font-size: 23px;
-    font-weight: 700;
-    margin-top: 10px;
-}
-
-.section-label {
-    color: #39D6BE;
-    font-size: 12px;
-    font-weight: 700;
-    letter-spacing: 1.5px;
+    min-height: 110px;
 }
 
 .info-card {
@@ -116,17 +100,19 @@ html, body, [class*="css"] {
     background: #35DCC3;
     color: #071923;
 }
+
 </style>
 """, unsafe_allow_html=True)
 
 
-# ---------------------------------
+# ==========================================
 # SIDEBAR
-# ---------------------------------
+# ==========================================
 
 with st.sidebar:
 
     st.markdown("## 🧬 ResistScan")
+
     st.caption("ANTIMICROBIAL RESISTANCE PLATFORM")
 
     st.divider()
@@ -137,67 +123,78 @@ with st.sidebar:
             "Dashboard",
             "New Analysis",
             "About ResistScan"
-        ]
+        ],
+        key="navigation"
     )
 
     st.divider()
 
     st.markdown("### PROJECT STATUS")
 
-    st.markdown("🟢 Interface: Active")
-    st.markdown("🟡 CARD integration: Pending")
-    st.markdown("🟡 AI integration: Pending")
+    st.markdown("🟢 Dashboard: Active")
+    st.markdown("🟢 FASTA Processing: Active")
+    st.markdown("🟡 CARD Integration: Pending")
+    st.markdown("🟡 AI Integration: Pending")
 
     st.divider()
 
     st.caption("BIOFORGE HACKATHON 2026")
-    st.caption("Team: Byte-me-Biology")
+    st.caption("TEAM: BYTE-ME-BIOLOGY")
 
 
-# ---------------------------------
+# ==========================================
 # DASHBOARD
-# ---------------------------------
+# ==========================================
 
 if page == "Dashboard":
 
     st.markdown("""
     <div class="hero">
-        <div class="eyebrow">ANTIMICROBIAL RESISTANCE INTELLIGENCE</div>
-        <h1>Understand resistance.<br>Make data clearer.</h1>
+
+        <div class="eyebrow">
+            ANTIMICROBIAL RESISTANCE INTELLIGENCE
+        </div>
+
+        <h1>
+            Understand resistance.<br>
+            Make data clearer.
+        </h1>
+
         <p>
-        An AI-assisted platform designed to identify
-        known antimicrobial resistance genes and
-        translate complex biological findings into
-        understandable insights.
+            An AI-assisted platform designed to identify
+            known antimicrobial resistance genes and
+            translate complex biological findings into
+            understandable insights.
         </p>
+
     </div>
     """, unsafe_allow_html=True)
 
     st.markdown("### Platform Overview")
 
-    c1, c2, c3 = st.columns(3)
+    col1, col2, col3 = st.columns(3)
 
-    with c1:
+    with col1:
         st.markdown("""
         <div class="metric-card">
-            <div class="metric-title">BIOLOGICAL DATABASE</div>
-            <div class="metric-value">CARD</div>
+            <p>BIOLOGICAL DATABASE</p>
+            <h2>CARD</h2>
         </div>
         """, unsafe_allow_html=True)
 
-    with c2:
+    with col2:
         st.markdown("""
         <div class="metric-card">
-            <div class="metric-title">ANALYSIS ENGINE</div>
-            <div class="metric-value">RGI</div>
+            <p>ANALYSIS ENGINE</p>
+            <h2>RGI</h2>
         </div>
         """, unsafe_allow_html=True)
 
-    with c3:
+    with col3:
         st.markdown("""
         <div class="metric-card">
-            <div class="metric-title">AI EXPLANATIONS</div>
-            <div class="metric-value">Planned</div>
+            <p>AI EXPLANATIONS</p>
+            <h2>Planned</h2>
         </div>
         """, unsafe_allow_html=True)
 
@@ -205,44 +202,51 @@ if page == "Dashboard":
 
     st.markdown("### Explore ResistScan")
 
-    c1, c2 = st.columns(2)
+    col1, col2 = st.columns(2)
 
-    with c1:
+    with col1:
         st.markdown("""
         <div class="info-card">
             <h3>🧬 Gene Identification</h3>
-            <p>Identify known antimicrobial resistance
-            genes from bacterial genetic information.</p>
+            <p>
+            Identify known antimicrobial resistance
+            genes from bacterial genetic information.
+            </p>
         </div>
         """, unsafe_allow_html=True)
 
-    with c2:
+    with col2:
         st.markdown("""
         <div class="info-card">
             <h3>🧠 AI Interpretation</h3>
-            <p>Convert complex biological findings
-            into simple, understandable explanations.</p>
+            <p>
+            Convert complex biological findings
+            into simple, understandable explanations.
+            </p>
         </div>
         """, unsafe_allow_html=True)
 
     st.write("")
 
-    if st.button("Start New Analysis →", use_container_width=True):
+    if st.button(
+        "Start New Analysis →",
+        use_container_width=True
+    ):
         st.session_state["navigation"] = "New Analysis"
         st.rerun()
 
 
-# ---------------------------------
+# ==========================================
 # NEW ANALYSIS
-# ---------------------------------
+# ==========================================
 
 elif page == "New Analysis":
 
     st.markdown("## 🧬 New Resistance Analysis")
 
     st.write(
-        "Provide bacterial genetic information "
-        "to prepare it for resistance analysis."
+        "Upload bacterial genetic information or "
+        "provide a list of resistance genes."
     )
 
     input_type = st.radio(
@@ -254,109 +258,233 @@ elif page == "New Analysis":
         horizontal=True
     )
 
-    uploaded_file = st.file_uploader(
-        "Upload biological data",
-        type=["fasta", "fa", "fna", "txt", "csv"]
-    )
-
-    pasted_data = st.text_area(
-        "Or paste your data here",
-        height=180,
-        placeholder=(
-            ">sample_sequence\n"
-            "ATGCGTACGTAGCTAGCTAG..."
-            if input_type == "DNA Sequence (FASTA)"
-            else "blaTEM, mecA, vanA..."
-        )
-    )
-
-    if st.button("Validate Input →", use_container_width=True):
-
-        data = pasted_data.strip()
-
-        if uploaded_file is not None:
-            try:
-                file_data = uploaded_file.getvalue().decode("utf-8")
-                data = file_data.strip()
-            except UnicodeDecodeError:
-                data = ""
-
-        if not data:
-            st.error("Please upload a file or enter data.")
-
-        elif input_type == "DNA Sequence (FASTA)":
-
-            lines = data.splitlines()
-            sequence_lines = [
-                line.strip()
-                for line in lines
-                if line.strip() and not line.strip().startswith(">")
-            ]
-
-            sequence = "".join(sequence_lines).upper()
-
-            valid_dna = bool(sequence) and all(
-                char in "ACGTRYSWKMBDHVN" for char in sequence
-            )
-
-            has_header = any(
-                line.strip().startswith(">")
-                for line in lines
-            )
-
-            if not valid_dna:
-                st.error("Invalid DNA sequence. Check the nucleotide characters.")
-
-            elif uploaded_file is not None and not has_header:
-                st.error("Uploaded DNA files must contain a FASTA header starting with >.")
-
-            else:
-                st.success("DNA sequence format validation successful!")
-
-                st.metric("Sequence Length", f"{len(sequence):,} bp")
-
-                st.info(
-                    "Input validated successfully. "
-                    "Resistance gene identification is not yet connected."
-                )
-
-        else:
-
-            genes = [
-                gene.strip()
-                for gene in re.split(r"[,;\n]+", data)
-                if gene.strip()
-            ]
-
-            if not genes:
-                st.error("Please enter at least one gene.")
-
-            elif any(not re.fullmatch(r"[A-Za-z0-9_.-]+", g) for g in genes):
-                st.error("Check your gene list. Some entries contain invalid characters.")
-
-            else:
-                st.success("Gene list format validation successful!")
-
-                st.write("### Submitted genes")
-
-                st.write(", ".join(genes))
-
-                st.info(
-                    "Input validated successfully. "
-                    "CARD-based gene interpretation is coming next."
-                )
-
     st.divider()
 
-    st.warning(
-        "This version only validates input formats. "
-        "It does not identify resistance genes or recommend antibiotics yet."
-    )
+    # --------------------------------------
+    # DNA INPUT
+    # --------------------------------------
+
+    if input_type == "DNA Sequence (FASTA)":
+
+        st.markdown("### Upload DNA Sequence")
+
+        uploaded_file = st.file_uploader(
+            "Upload a FASTA file",
+            type=["fasta", "fa", "fna", "txt"],
+            key="fasta_upload"
+        )
+
+        pasted_data = st.text_area(
+            "Or paste FASTA sequence here",
+            height=180,
+            placeholder=(
+                ">sample_bacteria\n"
+                "ATGCGTACGTAGCTAGCTAGCTAGCTAG"
+            )
+        )
+
+        if st.button(
+            "Process DNA Sequence →",
+            use_container_width=True
+        ):
+
+            data = pasted_data.strip()
+
+            if uploaded_file is not None:
+
+                try:
+                    data = uploaded_file.getvalue().decode("utf-8")
+
+                except UnicodeDecodeError:
+                    st.error(
+                        "Unable to read the uploaded file. "
+                        "Please upload a valid text FASTA file."
+                    )
+                    data = ""
+
+            if not data.strip():
+
+                st.error(
+                    "Please upload a FASTA file "
+                    "or paste a DNA sequence."
+                )
+
+            else:
+
+                try:
+
+                    results = analyze_fasta(data)
+
+                    st.success(
+                        "FASTA processing completed successfully!"
+                    )
+
+                    st.markdown("### 🧬 Sequence Analysis Results")
+
+                    total_sequences = len(results)
+
+                    total_bases = sum(
+                        result["length"] for result in results
+                    )
+
+                    col1, col2 = st.columns(2)
+
+                    with col1:
+                        st.metric(
+                            "Total Sequences",
+                            total_sequences
+                        )
+
+                    with col2:
+                        st.metric(
+                            "Total Base Pairs",
+                            f"{total_bases:,}"
+                        )
+
+                    st.divider()
+
+                    for index, result in enumerate(
+                        results,
+                        start=1
+                    ):
+
+                        with st.expander(
+                            f"Sequence {index}: {result['header']}",
+                            expanded=True
+                        ):
+
+                            col1, col2 = st.columns(2)
+
+                            with col1:
+
+                                st.metric(
+                                    "Sequence Length",
+                                    f"{result['length']:,} bp"
+                                )
+
+                            with col2:
+
+                                gc = result["gc_content"]
+
+                                st.metric(
+                                    "GC Content",
+                                    f"{gc}%"
+                                    if gc is not None
+                                    else "Unavailable"
+                                )
+
+                            st.text_area(
+                                "Processed DNA Sequence",
+                                result["sequence"],
+                                height=100,
+                                disabled=True,
+                                key=f"sequence_{index}"
+                            )
+
+                    st.divider()
+
+                    st.info(
+                        "DNA processing is complete. "
+                        "Resistance gene identification using "
+                        "CARD/RGI has not yet been integrated."
+                    )
+
+                except ValueError as error:
+
+                    st.error(
+                        f"FASTA processing failed: {error}"
+                    )
+
+                except Exception as error:
+
+                    st.error(
+                        f"Unexpected processing error: {error}"
+                    )
 
 
-# ---------------------------------
-# ABOUT PAGE
-# ---------------------------------
+    # --------------------------------------
+    # GENE LIST INPUT
+    # --------------------------------------
+
+    else:
+
+        st.markdown("### Resistance Gene Input")
+
+        gene_data = st.text_area(
+            "Enter gene names",
+            height=150,
+            placeholder=(
+                "blaTEM\n"
+                "mecA\n"
+                "vanA"
+            )
+        )
+
+        if st.button(
+            "Validate Gene List →",
+            use_container_width=True
+        ):
+
+            if not gene_data.strip():
+
+                st.error(
+                    "Please enter at least one gene."
+                )
+
+            else:
+
+                import re
+
+                genes = [
+                    gene.strip()
+                    for gene in re.split(
+                        r"[,;\n]+",
+                        gene_data
+                    )
+                    if gene.strip()
+                ]
+
+                valid_genes = [
+                    gene for gene in genes
+                    if re.fullmatch(
+                        r"[A-Za-z0-9_.-]+",
+                        gene
+                    )
+                ]
+
+                invalid_genes = [
+                    gene for gene in genes
+                    if gene not in valid_genes
+                ]
+
+                if invalid_genes:
+
+                    st.error(
+                        "Invalid gene entries: "
+                        + ", ".join(invalid_genes)
+                    )
+
+                elif valid_genes:
+
+                    st.success(
+                        "Gene list format validation successful!"
+                    )
+
+                    st.markdown("### Submitted Genes")
+
+                    for gene in valid_genes:
+                        st.write(f"🧬 {gene}")
+
+                    st.info(
+                        "These gene names have only been "
+                        "validated as input. CARD-based "
+                        "interpretation is not yet connected."
+                    )
+
+
+# ==========================================
+# ABOUT RESISTSCAN
+# ==========================================
 
 elif page == "About ResistScan":
 
@@ -373,11 +501,12 @@ elif page == "About ResistScan":
     findings into simple explanations and visual summaries.
     """)
 
-    st.markdown("### Our Technology")
+    st.markdown("### Technology Stack")
 
     st.markdown("""
     - **Python:** Core programming language.
     - **Streamlit:** Interactive web interface.
+    - **FASTA Processor:** DNA sequence processing.
     - **CARD:** Antibiotic resistance reference database.
     - **RGI:** Resistance Gene Identifier.
     - **AI:** Natural-language interpretation of analysis results.
@@ -388,20 +517,28 @@ elif page == "About ResistScan":
     st.markdown("### Important Disclaimer")
 
     st.write("""
-    ResistScan is intended as a research and decision-support
-    tool. It does not replace laboratory culture and
+    ResistScan is a research and decision-support prototype.
+
+    It does not replace laboratory culture and
     antimicrobial susceptibility testing.
+
+    Genetic predictions alone cannot establish
+    clinical antibiotic susceptibility.
     """)
 
 
-# ---------------------------------
+# ==========================================
 # FOOTER
-# ---------------------------------
+# ==========================================
 
 st.markdown("""
 <div class="footer">
+
     RESISTSCAN | BIOFORGE HACKATHON 2026
+
     <br><br>
+
     Making antimicrobial resistance information easier to understand.
+
 </div>
 """, unsafe_allow_html=True)
