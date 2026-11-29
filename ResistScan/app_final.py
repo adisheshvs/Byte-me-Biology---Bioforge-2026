@@ -1,4 +1,5 @@
 
+import base64
 import tempfile
 import textwrap
 from pathlib import Path
@@ -21,6 +22,14 @@ st.set_page_config(
     layout="wide",
     initial_sidebar_state="expanded"
 )
+
+BASE_DIR = Path(__file__).parent
+DNA_IMAGE = BASE_DIR / "dna_helix.png"
+
+
+# ============================================================
+# SESSION STATE
+# ============================================================
 
 if "page" not in st.session_state:
     st.session_state.page = "Home"
@@ -53,8 +62,7 @@ ORGANISM_OPTIONS = {
 
 
 # ============================================================
-# HTML HELPER
-# Prevents indented HTML from rendering as code blocks.
+# HTML RENDERING HELPER
 # ============================================================
 
 def render_html(content):
@@ -65,13 +73,35 @@ def render_html(content):
 
 
 # ============================================================
+# LOAD DNA IMAGE
+# ============================================================
+
+def load_dna_image():
+
+    if not DNA_IMAGE.exists():
+        return None
+
+    try:
+        with open(DNA_IMAGE, "rb") as image_file:
+            return base64.b64encode(
+                image_file.read()
+            ).decode("utf-8")
+
+    except OSError:
+        return None
+
+
+DNA_BASE64 = load_dna_image()
+
+
+# ============================================================
 # MIDNIGHT VIOLET DESIGN SYSTEM
 # ============================================================
 
 st.markdown("""
 <style>
 
-/* ================= GLOBAL ================= */
+/* GLOBAL */
 
 .stApp {
     background:
@@ -104,7 +134,7 @@ st.markdown("""
     padding-bottom: 3rem;
 }
 
-/* ================= TYPOGRAPHY ================= */
+/* TYPOGRAPHY */
 
 h1, h2, h3, h4 {
     color: #F3F0FF !important;
@@ -119,7 +149,7 @@ p, label {
     color: #9691AF;
 }
 
-/* ================= SIDEBAR ================= */
+/* SIDEBAR */
 
 [data-testid="stSidebar"] {
     background: linear-gradient(
@@ -143,7 +173,7 @@ p, label {
     border-color: #37334F;
 }
 
-/* ================= BRAND ================= */
+/* BRAND */
 
 .brand-logo {
     font-size: 29px;
@@ -164,7 +194,7 @@ p, label {
     margin-top: 3px;
 }
 
-/* ================= TOPBAR ================= */
+/* TOPBAR */
 
 .topbar {
     display: flex;
@@ -192,12 +222,11 @@ p, label {
     background: rgba(124, 92, 210, 0.12);
 }
 
-/* ================= HERO ================= */
+/* HERO */
 
 .hero {
     position: relative;
     overflow: hidden;
-    padding: 42px;
     border-radius: 23px;
     border: 1px solid #514477;
 
@@ -217,21 +246,26 @@ p, label {
     box-shadow:
         0 15px 45px rgba(0, 0, 0, 0.22),
         inset 0 1px 0 rgba(255,255,255,0.04);
-
-    min-height: 285px;
 }
 
 .hero::after {
-    content: "DNA";
-    position: absolute;
-    right: 7%;
-    top: 20%;
-    font-size: 95px;
-    font-weight: 900;
-    letter-spacing: 8px;
-    color: rgba(167, 139, 250, 0.08);
-    transform: rotate(-12deg);
-    pointer-events: none;
+    content: none;
+}
+
+.hero-split {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 25px;
+    min-height: 410px;
+    padding: 30px 35px 30px 42px;
+}
+
+.hero-content {
+    flex: 1;
+    min-width: 0;
+    position: relative;
+    z-index: 2;
 }
 
 .hero-kicker {
@@ -278,7 +312,28 @@ p, label {
     font-weight: 700;
 }
 
-/* ================= SECTION LABELS ================= */
+.hero-image {
+    flex: 0 0 36%;
+    display: flex;
+    justify-content: flex-end;
+    align-items: center;
+    min-width: 0;
+    position: relative;
+    z-index: 1;
+}
+
+.hero-image img {
+    width: 100%;
+    max-width: 350px;
+    height: 365px;
+    object-fit: contain;
+    display: block;
+    filter:
+        drop-shadow(0 0 18px rgba(69, 217, 232, 0.32))
+        drop-shadow(0 0 35px rgba(139, 92, 246, 0.15));
+}
+
+/* SECTION LABELS */
 
 .section-kicker {
     color: #67DCEB;
@@ -288,7 +343,7 @@ p, label {
     margin-bottom: 6px;
 }
 
-/* ================= FEATURE CARDS ================= */
+/* FEATURE CARDS */
 
 .feature-card {
     background: linear-gradient(
@@ -301,9 +356,7 @@ p, label {
     border-radius: 17px;
     padding: 22px;
     min-height: 175px;
-
     box-shadow: 0 8px 25px rgba(0,0,0,0.12);
-
     transition: 0.2s ease;
 }
 
@@ -330,7 +383,7 @@ p, label {
     line-height: 1.6;
 }
 
-/* ================= INFO CARDS ================= */
+/* INFORMATION CARDS */
 
 .info-card {
     background: #1D1C2D;
@@ -348,7 +401,7 @@ p, label {
     color: #B9B4D0;
 }
 
-/* ================= METRICS ================= */
+/* METRICS */
 
 [data-testid="stMetric"] {
     background: linear-gradient(
@@ -373,7 +426,7 @@ p, label {
     font-weight: 850;
 }
 
-/* ================= BUTTONS ================= */
+/* BUTTONS */
 
 div.stButton > button {
     background: linear-gradient(
@@ -417,7 +470,7 @@ div.stDownloadButton > button:hover {
     border-color: #A78BFA;
 }
 
-/* ================= INPUTS ================= */
+/* INPUTS */
 
 [data-testid="stFileUploader"] {
     background: #1D1C2D;
@@ -451,7 +504,7 @@ div.stDownloadButton > button:hover {
     border-radius: 10px;
 }
 
-/* ================= TABLES ================= */
+/* TABLES */
 
 [data-testid="stDataFrame"] {
     background: #1D1C2D;
@@ -460,7 +513,7 @@ div.stDownloadButton > button:hover {
     overflow: hidden;
 }
 
-/* ================= STATUS ================= */
+/* STATUS */
 
 .status-card {
     background: rgba(35, 160, 130, 0.12);
@@ -477,7 +530,7 @@ div.stDownloadButton > button:hover {
     font-size: 15px;
 }
 
-/* ================= REPORT EXPLANATION ================= */
+/* REPORT EXPLANATION */
 
 .explain-panel {
     background: linear-gradient(
@@ -503,7 +556,7 @@ div.stDownloadButton > button:hover {
     margin-bottom: 7px;
 }
 
-/* ================= PROGRESS ================= */
+/* PROGRESS */
 
 .stProgress > div > div > div > div {
     background: linear-gradient(
@@ -513,13 +566,19 @@ div.stDownloadButton > button:hover {
     );
 }
 
-/* ================= ALERTS ================= */
+/* ALERTS */
 
 [data-testid="stAlert"] {
     border-radius: 12px;
 }
 
-/* ================= FOOTER ================= */
+/* DIVIDERS */
+
+hr {
+    border-color: #37324D;
+}
+
+/* FOOTER */
 
 .footer {
     border-top: 1px solid #37324D;
@@ -530,30 +589,33 @@ div.stDownloadButton > button:hover {
     font-size: 12px;
 }
 
-/* ================= DIVIDERS ================= */
-
-hr {
-    border-color: #37324D;
-}
-
-/* ================= MOBILE ================= */
+/* MOBILE */
 
 @media (max-width: 768px) {
 
-    .hero {
+    .hero-split {
+        flex-direction: column;
         padding: 25px;
+        gap: 15px;
     }
 
     .hero h1 {
         font-size: 42px !important;
     }
 
-    .topbar-title {
-        font-size: 17px;
+    .hero-image {
+        flex: 1;
+        width: 100%;
+        justify-content: center;
     }
 
-    .hero::after {
-        font-size: 55px;
+    .hero-image img {
+        height: 250px;
+        max-width: 250px;
+    }
+
+    .topbar-title {
+        font-size: 17px;
     }
 }
 
@@ -599,7 +661,6 @@ def safe_display_dataframe(dataframe):
 
     df = dataframe.copy()
 
-    # Make all column names strings and unique.
     seen = {}
     columns = []
 
@@ -617,7 +678,6 @@ def safe_display_dataframe(dataframe):
 
     df.columns = columns
 
-    # Convert each value to a string for safe display.
     safe_data = {}
 
     for column in df.columns:
@@ -633,10 +693,6 @@ def safe_display_dataframe(dataframe):
             try:
                 missing = pd.isna(value)
 
-                if missing is True:
-                    values.append("")
-                    continue
-
                 if getattr(missing, "ndim", 0) == 0 and bool(missing):
                     values.append("")
                     continue
@@ -649,6 +705,69 @@ def safe_display_dataframe(dataframe):
         safe_data[column] = values
 
     return pd.DataFrame(safe_data, dtype="object")
+
+
+# ============================================================
+# HERO COMPONENT
+# ============================================================
+
+def render_hero():
+
+    if DNA_BASE64:
+
+        image_html = f"""
+        <div class="hero-image">
+            <img
+                src="data:image/png;base64,{DNA_BASE64}"
+                alt="3D DNA double helix"
+            />
+        </div>
+        """
+
+    else:
+
+        image_html = """
+        <div class="hero-image">
+            <div style="
+                color:#67DCEB;
+                font-size:100px;
+                text-align:center;
+                opacity:0.6;
+            ">🧬</div>
+        </div>
+        """
+
+    hero_html = f"""
+    <div class="hero hero-split">
+
+        <div class="hero-content">
+
+            <div class="hero-kicker">
+                GENOMIC ANALYSIS PLATFORM
+            </div>
+
+            <h1>RESIST<span>SCAN</span></h1>
+
+            <div class="hero-description">
+                Analyze bacterial genome sequences and identify
+                candidate antimicrobial resistance markers using
+                NCBI AMRFinderPlus.
+            </div>
+
+            <div class="hero-pills">
+                <div class="hero-pill">🧬 AMR Detection</div>
+                <div class="hero-pill">▤ FASTA Analysis</div>
+                <div class="hero-pill">⚙ Organism Screening</div>
+            </div>
+
+        </div>
+
+        {image_html}
+
+    </div>
+    """
+
+    render_html(hero_html)
 
 
 # ============================================================
@@ -716,29 +835,7 @@ if st.session_state.page == "Home":
 
     page_header("Genomic Intelligence Dashboard")
 
-    render_html("""
-    <div class="hero">
-
-        <div class="hero-kicker">
-            GENOMIC ANALYSIS PLATFORM
-        </div>
-
-        <h1>RESIST<span>SCAN</span></h1>
-
-        <div class="hero-description">
-            Analyze bacterial genome sequences and identify
-            candidate antimicrobial resistance markers using
-            NCBI AMRFinderPlus.
-        </div>
-
-        <div class="hero-pills">
-            <div class="hero-pill">🧬 AMR Detection</div>
-            <div class="hero-pill">▤ FASTA Analysis</div>
-            <div class="hero-pill">⚙ Organism Specific Screening</div>
-        </div>
-
-    </div>
-    """)
+    render_hero()
 
     st.write("")
 
@@ -1020,8 +1117,6 @@ elif st.session_state.page == "Results":
             f"Input file: {st.session_state.filename}"
         )
 
-        # REPORT EXPLANATION
-
         render_html("""
         <div class="explain-panel">
 
@@ -1053,8 +1148,6 @@ elif st.session_state.page == "Results":
         </div>
         """)
 
-        # GENOME METRICS
-
         section_label("GENOME STATISTICS")
         st.subheader("Genome overview")
 
@@ -1075,7 +1168,7 @@ elif st.session_state.page == "Results":
         points = report["point_results"].copy()
         summary = report["antibiotic_summary"].copy()
 
-        # NORMALIZE SUMMARY COLUMNS
+        # SUMMARY COLUMN NORMALIZATION
 
         summary = summary.rename(columns={
             "antibiotic_class": "Antibiotic class",
@@ -1300,23 +1393,7 @@ elif st.session_state.page == "About":
     section_label("03 / PROJECT")
     st.title("About the platform")
 
-    render_html("""
-    <div class="hero">
-
-        <div class="hero-kicker">
-            GENOMIC INTELLIGENCE PLATFORM
-        </div>
-
-        <h1>RESIST<span>SCAN</span></h1>
-
-        <div class="hero-description">
-            A research prototype designed to screen bacterial
-            genomic FASTA sequences for candidate antimicrobial
-            resistance markers using NCBI AMRFinderPlus.
-        </div>
-
-    </div>
-    """)
+    render_hero()
 
     st.write("")
 
