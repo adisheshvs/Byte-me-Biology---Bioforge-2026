@@ -1,644 +1,217 @@
 
 """
-amr_engine.py
--------------
-ResistScan detection engine.
-
-Pipeline:
-  1. Load NCBI Reference Gene Catalog metadata (data_report.jsonl).
-  2. Load matching reference nucleotide sequences (nucleotide.fna).
-  3. Build a k-mer index of the uploaded genome.
-  4. Match reference sequences in forward and reverse orientations.
-  5. Classify hits as acquired resistance gene markers or point-mutation
-     locus markers, with cautious interpretations and confidence levels.
-
-IMPORTANT:
-  * Uses exact and approximate ungapped matching, not a full gapped aligner.
-  * For NCBI POINT entries, the reference is wild-type. An exact match
-    is NOT a resistance signal. A divergent match is not confirmation
-    of a specific resistance mutation.
+ResistScan AMR detection engine.
+Uses NCBI AMRFinderPlus through the cloud-compatible adapter.
 """
 
-import json
-import re
-
-import numpy as np
+from pathlib import Path
 import pandas as pd
-from Bio import SeqIO
-from Bio.Seq import Seq
 
-import config
+from amrfinder_adapter import run_amrfinder
 
 
-# ---------------------------------------------------------------------------
-# Low-level sequence helpers
-# ---------------------------------------------------------------------------
+def _read_fasta_stats(fasta_path):
+    """Read basic FASTA statistics without requiring another dependency."""
+    sequence_count = 0
+    genome_length = 0
 
-_BASE_CODE = {"A": 0, "C": 1, "G": 2, "T": 3}
-_HEADER_PATTERN = re.compile(r"([^:\s]+):(\d+)-(\d+)")
-
-
-def encode_kmer(kmer):
-    """Encode a k-mer using 2-bit encoding. Return None for ambiguous bases."""
-    value = 0
-    for base in kmer:
-        code = _BASE_CODE.get(base)
-        if code is None:
-            return None
-        value = (value << 2) | code
-    return value
-
-
-def seed_offsets(length, k=config.SEED_K, n_seeds=config.NUM_SEEDS):
-    """Return evenly distributed seed offsets."""
-    if length < k:
-        return []
-
-    span = length - k
-
-    if span == 0 or n_seeds <= 1:
-        return [0]
-
-    step = span / (n_seeds - 1)
-    return sorted({round(i * step) for i in range(n_seeds)})
-
-
-def hamming_identity(seq_a, seq_b):
-    """Return sequence identity and mismatch count."""
-    length = len(seq_a)
-
-    if length == 0 or length != len(seq_b):
-        return 0.0, max(len(seq_a), len(seq_b))
-
-    arr_a = np.frombuffer(seq_a.encode("ascii"), dtype=np.uint8)
-    arr_b = np.frombuffer(seq_b.encode("ascii"), dtype=np.uint8)
-
-    mismatches = int(np.count_nonzero(arr_a != arr_b))
-    identity = 1.0 - (mismatches / length)
-
-    return identity, mismatches
-
-
-def classify_identity(identity, mismatches):
-    """Classify a sequence match."""
-    if mismatches == 0:
-        return "Exact match"
-
-    if identity >= config.HIGH_IDENTITY_THRESHOLD:
-        return "High-similarity match"
-
-    if identity >= config.REPORT_IDENTITY_FLOOR:
-        return "Divergent match"
-
-    return None
-
-
-# ---------------------------------------------------------------------------
-# Metadata loading
-# ---------------------------------------------------------------------------
-
-def load_metadata():
-    """Load AMR metadata from NCBI data_report.jsonl."""
-
-    if not config.METADATA_FILE.exists():
-        raise FileNotFoundError(
-            f"NCBI metadata not found: {config.METADATA_FILE}"
-        )
-
-    metadata = {}
-
-    stats = {
-        "lines_read": 0,
-        "json_parse_errors": 0,
-        "non_amr_type_skipped": 0,
-        "susceptible_subtype_skipped": 0,
-        "entries_without_usable_range": 0,
-        "entries_indexed": 0,
-    }
-
-    with open(config.METADATA_FILE, encoding="utf-8") as file:
-        for raw_line in file:
-            line = raw_line.strip()
-
+    with open(fasta_path, "r", encoding="utf-8") as handle:
+        for line in handle:
+            line = line.strip()
             if not line:
                 continue
+            if line.startswith(">"):
+                sequence_count += 1
+            else:
+                genome_length += len(line)
 
-            stats["lines_read"] += 1
+    if sequence_count == 0:
+        raise ValueError("The uploaded file does not contain valid FASTA sequences.")
 
-            try:
-                item = json.loads(line)
-            except (ValueError, TypeError):
-                stats["json_parse_errors"] += 1
-                continue
-
-            if item.get("type") != "AMR":
-                stats["non_amr_type_skipped"] += 1
-                continue
-
-            subtype = item.get("subtype") or "AMR"
-
-            if subtype == "AMR-SUSCEPTIBLE":
-                stats["susceptible_subtype_skipped"] += 1
-                continue
-
-            found_usable_range = False
-
-            for field in ("refseqNucleotide", "genbankNucleotide"):
-                nucleotide = item.get(field) or {}
-
-                if not isinstance(nucleotide, dict):
-                    continue
-
-                accession = nucleotide.get("accessionVersion")
-
-                if not accession:
-                    continue
-
-                ranges = nucleotide.get("range", [])
-
-                if isinstance(ranges, dict):
-                    ranges = [ranges]
-
-                if not isinstance(ranges, list):
-                    continue
-
-                for region in ranges:
-                    if not isinstance(region, dict):
-                        continue
-
-                    begin = region.get("begin")
-                    end = region.get("end")
-
-                    if begin is None or end is None:
-                        continue
-
-                    try:
-                        start = int(begin)
-                        finish = int(end)
-                    except (ValueError, TypeError):
-                        continue
-
-                    metadata[(accession, start, finish)] = {
-                        "allele": (
-                            item.get("allele")
-                            or item.get("geneSymbol")
-                            or "Unknown"
-                        ),
-                        "gene_family": item.get("geneFamily", "Unknown"),
-                        "product": item.get("productName", "Unknown"),
-                        "class": item.get("class", "Unknown"),
-                        "subclass": item.get("subclass", "Unknown"),
-                        "type": item.get("type", "Unknown"),
-                        "subtype": subtype,
-                        "scope": item.get("scope", "Unknown"),
-                        "accession": accession,
-                        "start": start,
-                        "end": finish,
-                    }
-
-                    found_usable_range = True
-                    stats["entries_indexed"] += 1
-
-            if not found_usable_range:
-                stats["entries_without_usable_range"] += 1
-
-    return metadata, stats
+    return sequence_count, genome_length
 
 
-# ---------------------------------------------------------------------------
-# Reference sequence loading
-# ---------------------------------------------------------------------------
+def _get_column(df, possible_names, default=""):
+    """Return the first matching column, ignoring case and extra spaces."""
+    lookup = {str(col).strip().lower(): col for col in df.columns}
 
-def load_reference_sequences(metadata):
-    """Join reference FASTA sequences to NCBI metadata."""
+    for name in possible_names:
+        key = name.strip().lower()
+        if key in lookup:
+            return df[lookup[key]]
 
-    if not config.REFERENCE_FASTA.exists():
-        raise FileNotFoundError(
-            f"Reference FASTA not found: {config.REFERENCE_FASTA}"
-        )
+    return pd.Series([default] * len(df), index=df.index)
 
-    references = []
 
-    stats = {
-        "unmatched_headers": 0,
-        "no_metadata_match": 0,
-        "too_short_skipped": 0,
+def _normalise_results(raw):
+    """Convert AMRFinderPlus output into consistent ResistScan tables."""
+    if raw is None:
+        raw = pd.DataFrame()
+
+    if not isinstance(raw, pd.DataFrame):
+        raw = pd.DataFrame(raw)
+
+    if raw.empty:
+        empty = pd.DataFrame()
+        return empty, empty, empty
+
+    symbol = _get_column(
+        raw, ["Element symbol", "element_symbol", "Gene symbol", "Gene"]
+    )
+    name = _get_column(
+        raw, ["Element name", "element_name", "Gene name", "Product"]
+    )
+    class_name = _get_column(
+        raw, ["Class", "class", "Antibiotic class"]
+    )
+    subclass = _get_column(
+        raw, ["Subclass", "subclass"]
+    )
+    subtype = _get_column(
+        raw, ["Subtype", "subtype"]
+    )
+    contig = _get_column(
+        raw, ["Contig id", "Contig", "contig_id"]
+    )
+    start = _get_column(
+        raw, ["Start", "start"]
+    )
+    strand = _get_column(
+        raw, ["Strand", "strand"]
+    )
+    identity = _get_column(
+        raw,
+        ["% Identity to reference", "%Identity", "Identity", "Percent identity"],
+        default=None,
+    )
+    method = _get_column(
+        raw, ["Method", "method"]
+    )
+    scope = _get_column(
+        raw, ["Scope", "scope"]
+    )
+
+    try:
+        identity = pd.to_numeric(identity, errors="coerce")
+    except Exception:
+        pass
+
+    results = pd.DataFrame({
+        "marker": symbol,
+        "allele": symbol,
+        "gene_family": symbol,
+        "gene": symbol,
+        "gene_product": name,
+        "product": name,
+        "antibiotic_class": class_name,
+        "class": class_name,
+        "subclass": subclass,
+        "contig": contig,
+        "position": start,
+        "start": start,
+        "strand": strand,
+        "identity": identity,
+        "identity_percent": identity,
+        "method": method,
+        "scope": scope,
+        "confidence": "AMRFinderPlus reported",
+        "match_quality": "AMRFinderPlus",
+        "subtype": subtype,
+    })
+
+    point_mask = subtype.astype(str).str.upper().eq("POINT")
+    point_results = results.loc[point_mask].copy().reset_index(drop=True)
+    gene_results = results.loc[~point_mask].copy().reset_index(drop=True)
+
+    summary_rows = []
+    grouped = results.copy()
+    grouped["antibiotic_class"] = (
+        grouped["antibiotic_class"].fillna("").astype(str)
+    )
+    grouped["subclass"] = grouped["subclass"].fillna("").astype(str)
+
+    for (class_value, subclass_value), group in grouped.groupby(
+        ["antibiotic_class", "subclass"], dropna=False
+    ):
+        markers = [
+            str(value)
+            for value in group["marker"].tolist()
+            if str(value).strip()
+        ]
+        summary_rows.append({
+            "antibiotic_class": class_value or "Unclassified",
+            "class": class_value or "Unclassified",
+            "subclass": subclass_value or "Unclassified",
+            "supporting_markers": ", ".join(sorted(set(markers))),
+            "highest_confidence": "AMRFinderPlus reported",
+            "marker_count": len(group),
+        })
+
+    summary = pd.DataFrame(summary_rows)
+    return gene_results, point_results, summary
+
+
+def analyze_fasta(fasta_path, organism=None):
+    """
+    Analyse a FASTA file using NCBI AMRFinderPlus.
+
+    Returns the report structure consumed by the ResistScan Streamlit app.
+    """
+    fasta_path = Path(fasta_path)
+
+    if not fasta_path.exists():
+        raise FileNotFoundError(f"FASTA file not found: {fasta_path}")
+
+    if fasta_path.stat().st_size == 0:
+        raise ValueError("The uploaded FASTA file is empty.")
+
+    sequence_count, genome_length = _read_fasta_stats(fasta_path)
+
+    # Run the cloud-compatible NCBI AMRFinderPlus adapter.
+    raw_results = run_amrfinder(
+        str(fasta_path),
+        organism=organism,
+    )
+
+    gene_results, point_results, antibiotic_summary = _normalise_results(
+        raw_results
+    )
+
+    diagnostics = {
+        "engine": "NCBI AMRFinderPlus",
+        "engine_status": "completed",
+        "amrfinder_version": "4.2.7",
+        "gene_hits": len(gene_results),
+        "point_hits": len(point_results),
     }
 
-    for record in SeqIO.parse(str(config.REFERENCE_FASTA), "fasta"):
-        match = _HEADER_PATTERN.search(record.id)
-
-        if not match:
-            stats["unmatched_headers"] += 1
-            continue
-
-        accession = match.group(1)
-        start = int(match.group(2))
-        end = int(match.group(3))
-
-        info = metadata.get((accession, start, end))
-
-        if not info:
-            stats["no_metadata_match"] += 1
-            continue
-
-        sequence = str(record.seq).upper()
-
-        if len(sequence) < config.MIN_REFERENCE_LEN:
-            stats["too_short_skipped"] += 1
-            continue
-
-        references.append({
-            **info,
-            "sequence": sequence,
-            "sequence_rc": str(
-                Seq(sequence).reverse_complement()
-            ),
-            "reference_id": record.id,
-        })
-
-    return references, stats
-
-
-# ---------------------------------------------------------------------------
-# Genome indexing
-# ---------------------------------------------------------------------------
-
-def build_genome_index(contigs, k=config.SEED_K):
-    """Build a k-mer index for the genome."""
-
-    index = {}
-    mask = (1 << (2 * k)) - 1
-
-    for contig_idx, contig in enumerate(contigs):
-        seq = contig["sequence"]
-
-        h = 0
-        valid_run = 0
-
-        for i, base in enumerate(seq):
-            code = _BASE_CODE.get(base)
-
-            if code is None:
-                valid_run = 0
-                h = 0
-                continue
-
-            h = ((h << 2) | code) & mask
-            valid_run += 1
-
-            if valid_run >= k:
-                pos = i - k + 1
-
-                if h not in index:
-                    index[h] = (contig_idx, pos)
-
-    return index
-
-
-# ---------------------------------------------------------------------------
-# Sequence alignment
-# ---------------------------------------------------------------------------
-
-def best_alignment(
-    seq_forward,
-    seq_reverse_complement,
-    kmer_index,
-    contigs,
-    k=config.SEED_K,
-    n_seeds=config.NUM_SEEDS,
-):
-    """Find the best ungapped match in either orientation."""
-
-    best = None
-    tried_anchors = set()
-
-    for strand, seq in (
-        ("+", seq_forward),
-        ("-", seq_reverse_complement),
-    ):
-        length = len(seq)
-
-        for offset in seed_offsets(length, k, n_seeds):
-            kmer_value = encode_kmer(seq[offset:offset + k])
-
-            if kmer_value is None:
-                continue
-
-            anchor = kmer_index.get(kmer_value)
-
-            if anchor is None:
-                continue
-
-            contig_idx, genome_pos = anchor
-            implied_start = genome_pos - offset
-
-            anchor_key = (strand, contig_idx, implied_start)
-
-            if anchor_key in tried_anchors:
-                continue
-
-            tried_anchors.add(anchor_key)
-
-            contig = contigs[contig_idx]
-
-            if implied_start < 0:
-                continue
-
-            if implied_start + length > contig["length"]:
-                continue
-
-            candidate = contig["sequence"][
-                implied_start:implied_start + length
-            ]
-
-            identity, mismatches = hamming_identity(seq, candidate)
-
-            if best is None or identity > best["identity"]:
-                best = {
-                    "strand": strand,
-                    "contig_idx": contig_idx,
-                    "contig_id": contig["id"],
-                    "start": implied_start,
-                    "length": length,
-                    "identity": identity,
-                    "mismatches": mismatches,
-                }
-
-    return best
-
-
-# ---------------------------------------------------------------------------
-# Antibiotic summary
-# ---------------------------------------------------------------------------
-
-def build_antibiotic_summary(gene_df, point_df):
-    """Aggregate detected markers by antibiotic class."""
-
-    columns = [
-        "Antibiotic class",
-        "Subclass",
-        "Allele / Marker",
-        "Confidence",
+    warnings = [
+        "AMRFinderPlus marker detection does not establish phenotypic resistance.",
+        "Interpret results with organism, clinical context, and laboratory susceptibility testing.",
     ]
 
-    frames = []
-
-    if gene_df is not None and not gene_df.empty:
-        frames.append(gene_df[columns])
-
-    if point_df is not None and not point_df.empty:
-        divergent = point_df[
-            point_df["Confidence"] != config.CONFIDENCE_WILD_TYPE
-        ]
-
-        if not divergent.empty:
-            frames.append(divergent[columns])
-
-    empty_summary = pd.DataFrame(columns=[
-        "Antibiotic class",
-        "Subclass",
-        "Supporting markers",
-        "Highest confidence",
-        "Marker count",
-    ])
-
-    if not frames:
-        return empty_summary
-
-    combined = pd.concat(frames, ignore_index=True)
-
-    combined["_rank"] = (
-        combined["Confidence"]
-        .map(config.CONFIDENCE_RANK)
-        .fillna(0)
-    )
-
-    rows = []
-
-    for (ab_class, subclass), group in combined.groupby(
-        ["Antibiotic class", "Subclass"],
-        dropna=False,
-    ):
-        top_rank = group["_rank"].max()
-
-        top_confidence = group.loc[
-            group["_rank"] == top_rank,
-            "Confidence",
-        ].iloc[0]
-
-        markers = sorted(set(group["Allele / Marker"]))
-
-        rows.append({
-            "Antibiotic class": ab_class,
-            "Subclass": subclass,
-            "Supporting markers": ", ".join(markers),
-            "Highest confidence": top_confidence,
-            "Marker count": len(markers),
-        })
-
-    if not rows:
-        return empty_summary
-
-    return (
-        pd.DataFrame(rows)
-        .sort_values(
-            by="Marker count",
-            ascending=False,
-        )
-        .reset_index(drop=True)
-    )
-
-
-# ---------------------------------------------------------------------------
-# Main analysis function
-# ---------------------------------------------------------------------------
-
-def analyze_fasta(fasta_path):
-    """Run the complete ResistScan analysis pipeline."""
-
-    if not config.REFERENCE_FASTA.exists():
-        raise FileNotFoundError(
-            f"Reference FASTA not found: {config.REFERENCE_FASTA}"
-        )
-
-    if not config.METADATA_FILE.exists():
-        raise FileNotFoundError(
-            f"NCBI metadata not found: {config.METADATA_FILE}"
-        )
-
-    genome_records = list(
-        SeqIO.parse(str(fasta_path), "fasta")
-    )
-
-    if not genome_records:
-        raise ValueError("Invalid or empty FASTA file.")
-
-    contigs = []
-    total_length = 0
-
-    for record in genome_records:
-        seq = str(record.seq).upper()
-
-        contigs.append({
-            "id": record.id,
-            "sequence": seq,
-            "length": len(seq),
-        })
-
-        total_length += len(seq)
-
-    if total_length == 0:
-        raise ValueError("The FASTA contains no sequence bases.")
-
-    kmer_index = build_genome_index(contigs)
-
-    metadata, meta_stats = load_metadata()
-
-    references, ref_stats = load_reference_sequences(metadata)
-
-    best_by_locus = {}
-
-    for ref in references:
-        result = best_alignment(
-            ref["sequence"],
-            ref["sequence_rc"],
-            kmer_index,
-            contigs,
-        )
-
-        if result is None:
-            continue
-
-        quality = classify_identity(
-            result["identity"],
-            result["mismatches"],
-        )
-
-        if quality is None:
-            continue
-
-        locus_key = (
-            ref["allele"],
-            result["contig_id"],
-            result["start"],
-            result["strand"],
-        )
-
-        existing = best_by_locus.get(locus_key)
-
-        if (
-            existing is not None
-            and existing["identity"] >= result["identity"]
-        ):
-            continue
-
-        best_by_locus[locus_key] = {
-            **result,
-            "quality": quality,
-            "ref": ref,
-        }
-
-    gene_rows = []
-    point_rows = []
-
-    for hit in best_by_locus.values():
-        ref = hit["ref"]
-
-        identity_pct = round(
-            hit["identity"] * 100,
-            2,
-        )
-
-        base_row = {
-            "Allele / Marker": ref["allele"],
-            "Gene family": ref["gene_family"],
-            "Gene / Product": ref["product"],
-            "Antibiotic class": ref["class"],
-            "Subclass": ref["subclass"],
-            "Catalog scope": ref["scope"],
-            "Contig": hit["contig_id"],
-            "Query position (1-based)": hit["start"] + 1,
-            "Strand": hit["strand"],
-            "Reference length (bp)": hit["length"],
-            "Identity to reference (%)": identity_pct,
-            "Mismatches": hit["mismatches"],
-            "Match quality": hit["quality"],
-        }
-
-        if ref["subtype"] == "POINT":
-
-            if hit["mismatches"] == 0:
-                interpretation = (
-                    "Matches the curated wild-type reference exactly - "
-                    "no divergence detected at this resistance-associated locus."
-                )
-
-                confidence = config.CONFIDENCE_WILD_TYPE
-
-            else:
-                interpretation = (
-                    f"Diverges from the wild-type reference by "
-                    f"{hit['mismatches']} position(s) at a known "
-                    "resistance-associated locus. This may reflect the "
-                    "catalogued resistance mutation or other sequence "
-                    "variation; the exact nucleotide change is not "
-                    "confirmed by this prototype."
-                )
-
-                confidence = config.CONFIDENCE_MUTATION_UNCONFIRMED
-
-            point_rows.append({
-                **base_row,
-                "Interpretation": interpretation,
-                "Confidence": confidence,
-            })
-
-        else:
-            confidence = {
-                "Exact match": config.CONFIDENCE_HIGH,
-                "High-similarity match": config.CONFIDENCE_MODERATE,
-                "Divergent match": config.CONFIDENCE_LOW,
-            }.get(
-                hit["quality"],
-                config.CONFIDENCE_LOW,
-            )
-
-            gene_rows.append({
-                **base_row,
-                "Confidence": confidence,
-            })
-
-    gene_df = pd.DataFrame(gene_rows)
-    point_df = pd.DataFrame(point_rows)
-
-    antibiotic_summary = build_antibiotic_summary(
-        gene_df,
-        point_df,
-    )
-
-    warnings = []
-
-    if total_length > config.LARGE_GENOME_WARNING_BP:
+    if organism is None:
         warnings.append(
-            f"Input is {total_length:,} bp, larger than a typical "
-            "single bacterial genome assembly. Analysis may take "
-            "longer and use more memory than usual."
+            "No organism was specified. Organism-dependent point-mutation "
+            "screening may be limited."
+        )
+
+    if gene_results.empty and point_results.empty:
+        warnings.append(
+            "No reportable AMR markers were detected. This does not prove "
+            "that the isolate is susceptible to antibiotics."
         )
 
     return {
-        "genome_length": total_length,
-        "sequence_count": len(genome_records),
-        "reference_count": len(references),
-        "metadata_count": len(metadata),
-        "gene_match_count": len(gene_df),
-        "point_match_count": len(point_df),
-        "gene_results": gene_df,
-        "point_results": point_df,
+        "genome_length": genome_length,
+        "sequence_count": sequence_count,
+        "reference_count": 0,
+        "metadata_count": 0,
+        "gene_match_count": len(gene_results),
+        "point_match_count": len(point_results),
+        "gene_results": gene_results,
+        "point_results": point_results,
         "antibiotic_summary": antibiotic_summary,
-        "diagnostics": {
-            **meta_stats,
-            **ref_stats,
-        },
+        "diagnostics": diagnostics,
         "warnings": warnings,
     }
