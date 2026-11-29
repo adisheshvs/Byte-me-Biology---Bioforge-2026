@@ -58,6 +58,14 @@ def make_arrow_safe(df: pd.DataFrame) -> pd.DataFrame:
 
     safe_df = df.copy()
 
+    # Guard against duplicate column labels. If two source columns get
+    # renamed to the same name upstream, safe_df[col] below would
+    # return a DataFrame instead of a Series (DataFrame has no .dtype
+    # attribute, only .dtypes), which raises an AttributeError. Keep
+    # only the first occurrence of each duplicated name.
+    if safe_df.columns.duplicated().any():
+        safe_df = safe_df.loc[:, ~safe_df.columns.duplicated(keep="first")]
+
     for col in safe_df.columns:
 
         dtype = safe_df[col].dtype
@@ -535,6 +543,17 @@ def display_results(report, filename):
             "marker_count": "Marker count"
         }
     )
+
+    # The rename above maps both "antibiotic_class" and "class" onto
+    # "Antibiotic class". If the report ever supplies both source
+    # columns, summary would end up with two columns sharing that
+    # name, and summary["Antibiotic class"] would then return a
+    # DataFrame instead of a Series everywhere below (st.dataframe,
+    # px.bar, the required_columns check) — causing the AttributeError
+    # seen when make_arrow_safe tried to read .dtype. Keep just the
+    # first occurrence of any duplicated column name.
+    if summary.columns.duplicated().any():
+        summary = summary.loc[:, ~summary.columns.duplicated(keep="first")]
 
     st.divider()
 
