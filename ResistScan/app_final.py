@@ -1,4 +1,3 @@
-
 import math
 import tempfile
 from pathlib import Path
@@ -22,6 +21,56 @@ st.set_page_config(
     layout="wide",
     initial_sidebar_state="expanded"
 )
+
+
+# ============================================================
+# DATAFRAME SAFETY HELPER
+# ------------------------------------------------------------
+# Streamlit renders st.dataframe() by converting the DataFrame
+# to a PyArrow table under the hood. If any column mixes Python
+# types (e.g. strings mixed with None/NaN, or a list/float
+# sitting inside an otherwise text column), PyArrow raises a
+# ValueError deep inside pyarrow.lib.Table.from_pandas — exactly
+# the crash seen on the "Antibiotic classes potentially
+# affected" table. This coerces problem columns to clean
+# strings so the table always renders. It does not change any
+# layout, styling, or the data used for CSV downloads.
+# ============================================================
+
+def _stringify_cell(value):
+
+    if value is None:
+        return ""
+
+    if isinstance(value, float) and math.isnan(value):
+        return ""
+
+    if isinstance(value, (list, tuple, set)):
+        return ", ".join(str(v) for v in value)
+
+    return str(value)
+
+
+def make_arrow_safe(df: pd.DataFrame) -> pd.DataFrame:
+
+    if df is None or len(df) == 0:
+        return df
+
+    safe_df = df.copy()
+
+    for col in safe_df.columns:
+
+        dtype = safe_df[col].dtype
+
+        if dtype == "object" or str(dtype) == "category":
+
+            safe_df[col] = safe_df[col].apply(_stringify_cell)
+
+        elif str(dtype).startswith("datetime64"):
+
+            safe_df[col] = safe_df[col].astype(str)
+
+    return safe_df
 
 
 # ============================================================
@@ -494,7 +543,7 @@ def display_results(report, filename):
     if not summary.empty:
 
         st.dataframe(
-            summary,
+            make_arrow_safe(summary),
             use_container_width=True,
             hide_index=True
         )
@@ -547,7 +596,7 @@ def display_results(report, filename):
     if not genes.empty:
 
         st.dataframe(
-            genes,
+            make_arrow_safe(genes),
             use_container_width=True,
             hide_index=True
         )
@@ -574,7 +623,7 @@ def display_results(report, filename):
     if not points.empty:
 
         st.dataframe(
-            points,
+            make_arrow_safe(points),
             use_container_width=True,
             hide_index=True
         )
