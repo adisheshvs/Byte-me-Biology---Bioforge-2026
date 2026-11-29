@@ -146,11 +146,9 @@ hr {
 
 def safe_dataframe(df):
     """
-    Creates a display-only copy of a DataFrame.
-
-    Converts mixed object values into consistent strings
-    to avoid Pandas/PyArrow conversion errors.
-    Does not modify the original analysis results.
+    Create a display-only DataFrame containing plain Python strings.
+    This avoids mixed-type Pandas/PyArrow conversion errors.
+    The original analysis results are not modified.
     """
 
     if df is None:
@@ -158,24 +156,38 @@ def safe_dataframe(df):
 
     safe = pd.DataFrame(df).copy()
 
-    safe.columns = [
-        str(column) for column in safe.columns
-    ]
+    # Ensure column labels are strings and unique.
+    new_columns = []
+    seen = {}
+
+    for column in safe.columns:
+        name = str(column)
+        count = seen.get(name, 0)
+        seen[name] = count + 1
+
+        if count:
+            name = f"{name}_{count + 1}"
+
+        new_columns.append(name)
+
+    safe.columns = new_columns
 
     def clean_value(value):
 
         if value is None:
             return ""
 
+        # Handle missing scalar values safely.
         try:
             missing = pd.isna(value)
 
-            if isinstance(missing, bool) and missing:
+            if not hasattr(missing, "__len__") and bool(missing):
                 return ""
 
         except (TypeError, ValueError):
             pass
 
+        # Convert nested objects into readable JSON strings.
         if isinstance(value, (dict, list, tuple, set)):
             return json.dumps(
                 value,
@@ -183,13 +195,26 @@ def safe_dataframe(df):
                 ensure_ascii=False
             )
 
+        if isinstance(value, bytes):
+            return value.decode(
+                "utf-8",
+                errors="replace"
+            )
+
         return str(value)
 
-    for column in safe.columns:
-        safe[column] = (
-            safe[column]
-            .map(clean_value)
-            .astype("string")
+    # Use ordinary Python strings with object dtype.
+    for position in range(len(safe.columns)):
+
+        cleaned = [
+            clean_value(value)
+            for value in safe.iloc[:, position].tolist()
+        ]
+
+        safe.iloc[:, position] = pd.Series(
+            cleaned,
+            index=safe.index,
+            dtype=object
         )
 
     return safe
@@ -197,11 +222,20 @@ def safe_dataframe(df):
 
 def show_dataframe(df):
 
-    st.dataframe(
-        safe_dataframe(df),
-        use_container_width=True,
-        hide_index=True
-    )
+    display_df = safe_dataframe(df)
+
+    try:
+
+        st.dataframe(
+            display_df,
+            use_container_width=True,
+            hide_index=True
+        )
+
+    except (TypeError, ValueError, RuntimeError):
+
+        # Fallback if Streamlit's interactive table conversion fails.
+        st.table(display_df)
 
 
 # ============================================================
@@ -293,7 +327,7 @@ def display_results(report, filename):
 
     if summary is not None and not summary.empty:
 
-        # FIX: use a safe copy for Streamlit display.
+        # Safe display copy; original data remains unchanged.
         show_dataframe(summary)
 
         # Keep original data for chart calculations.
