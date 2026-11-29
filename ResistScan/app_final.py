@@ -22,8 +22,7 @@ st.set_page_config(
     initial_sidebar_state="expanded"
 )
 
-BASE_DIR = Path(__file__).parent
-DNA_IMAGE = BASE_DIR / "dna_helix.png"
+BASE_DIR = Path(__file__).resolve().parent
 
 
 # ============================================================
@@ -61,32 +60,70 @@ ORGANISM_OPTIONS = {
 
 
 # ============================================================
+# DNA IMAGE LOADER
+# Supports the actual uploaded GitHub filename:
+# dna_helix.png.jpeg
+# ============================================================
+
+POSSIBLE_DNA_FILES = [
+    "dna_helix.png",
+    "dna_helix.png.jpeg",
+    "dna_helix.jpeg",
+    "dna_helix.jpg",
+    "dna_helix.webp",
+]
+
+DNA_IMAGE = None
+
+for image_filename in POSSIBLE_DNA_FILES:
+    candidate = BASE_DIR / image_filename
+
+    if candidate.is_file():
+        DNA_IMAGE = candidate
+        break
+
+
+def load_dna_image():
+
+    if DNA_IMAGE is None:
+        return None
+
+    try:
+        image_bytes = DNA_IMAGE.read_bytes()
+
+        encoded = base64.b64encode(
+            image_bytes
+        ).decode("utf-8")
+
+        # Detect actual image format from its file signature.
+        if image_bytes.startswith(b"\x89PNG\r\n\x1a\n"):
+            mime_type = "image/png"
+
+        elif image_bytes.startswith(b"\xff\xd8\xff"):
+            mime_type = "image/jpeg"
+
+        elif image_bytes.startswith(b"RIFF") and image_bytes[8:12] == b"WEBP":
+            mime_type = "image/webp"
+
+        else:
+            mime_type = "image/jpeg"
+
+        return f"data:{mime_type};base64,{encoded}"
+
+    except Exception as error:
+        print(f"DNA image loading error: {error}")
+        return None
+
+
+DNA_IMAGE_DATA = load_dna_image()
+
+
+# ============================================================
 # HTML RENDERER
-# IMPORTANT: Use st.html, NOT st.markdown, for HTML blocks.
 # ============================================================
 
 def render_html(content):
     st.html(content)
-
-
-# ============================================================
-# LOAD DNA IMAGE
-# ============================================================
-
-def load_dna_image():
-    if not DNA_IMAGE.exists():
-        return None
-
-    try:
-        with open(DNA_IMAGE, "rb") as image_file:
-            return base64.b64encode(
-                image_file.read()
-            ).decode("utf-8")
-    except OSError:
-        return None
-
-
-DNA_BASE64 = load_dna_image()
 
 
 # ============================================================
@@ -95,13 +132,23 @@ DNA_BASE64 = load_dna_image()
 
 st.markdown("""
 <style>
+
+/* GLOBAL */
+
 .stApp {
     background:
-        radial-gradient(circle at 85% 5%,
-            rgba(104,72,180,0.16), transparent 28%),
-        radial-gradient(circle at 5% 95%,
-            rgba(44,173,194,0.08), transparent 25%),
+        radial-gradient(
+            circle at 85% 5%,
+            rgba(104,72,180,0.16),
+            transparent 28%
+        ),
+        radial-gradient(
+            circle at 5% 95%,
+            rgba(44,173,194,0.08),
+            transparent 25%
+        ),
         #11111B;
+
     color: #F3F0FF;
 }
 
@@ -124,8 +171,14 @@ p, label {
     color: #B9B4D0;
 }
 
+/* SIDEBAR */
+
 [data-testid="stSidebar"] {
-    background: linear-gradient(180deg,#191827,#151522);
+    background: linear-gradient(
+        180deg,
+        #191827,
+        #151522
+    );
     border-right: 1px solid #302C47;
 }
 
@@ -137,6 +190,8 @@ p, label {
 hr {
     border-color: #37334F;
 }
+
+/* BRAND */
 
 .brand-logo {
     font-size: 29px;
@@ -156,6 +211,8 @@ hr {
     font-weight: 700;
     margin-top: 3px;
 }
+
+/* TOP BAR */
 
 .topbar {
     display: flex;
@@ -189,10 +246,20 @@ hr {
     overflow: hidden;
     border-radius: 23px;
     border: 1px solid #514477;
+
     background:
-        radial-gradient(circle at 85% 45%,
-            rgba(125,92,220,0.30), transparent 35%),
-        linear-gradient(115deg,#211D36 0%,#1B1B31 55%,#172C3E 100%);
+        radial-gradient(
+            circle at 85% 45%,
+            rgba(125,92,220,0.30),
+            transparent 35%
+        ),
+        linear-gradient(
+            115deg,
+            #211D36 0%,
+            #1B1B31 55%,
+            #172C3E 100%
+        );
+
     box-shadow: 0 15px 45px rgba(0,0,0,0.22);
 }
 
@@ -258,12 +325,15 @@ hr {
     font-weight: 700;
 }
 
+/* DNA IMAGE */
+
 .hero-image {
     flex: 0 0 36%;
     display: flex;
     justify-content: flex-end;
     align-items: center;
     min-width: 0;
+    position: relative;
 }
 
 .hero-image img {
@@ -272,6 +342,7 @@ hr {
     height: 365px;
     object-fit: contain;
     display: block;
+
     filter:
         drop-shadow(0 0 18px rgba(69,217,232,0.32))
         drop-shadow(0 0 35px rgba(139,92,246,0.15));
@@ -289,12 +360,19 @@ hr {
 
 /* CARDS */
 
-.feature-card, .info-card {
-    background: linear-gradient(145deg,#211F32,#1B1A2A);
+.feature-card,
+.info-card {
+    background: linear-gradient(
+        145deg,
+        #211F32,
+        #1B1A2A
+    );
+
     border: 1px solid #39334F;
     border-radius: 17px;
     padding: 22px;
     min-height: 160px;
+
     box-shadow: 0 8px 25px rgba(0,0,0,0.12);
 }
 
@@ -323,7 +401,12 @@ hr {
 /* METRICS */
 
 [data-testid="stMetric"] {
-    background: linear-gradient(145deg,#252139,#1C1B2D);
+    background: linear-gradient(
+        145deg,
+        #252139,
+        #1C1B2D
+    );
+
     border: 1px solid #494064;
     border-radius: 15px;
     padding: 17px;
@@ -341,7 +424,12 @@ hr {
 /* BUTTONS */
 
 div.stButton > button {
-    background: linear-gradient(100deg,#7654D5,#9B7CFF);
+    background: linear-gradient(
+        100deg,
+        #7654D5,
+        #9B7CFF
+    );
+
     color: white;
     border: 1px solid #A78BFA;
     border-radius: 10px;
@@ -350,7 +438,12 @@ div.stButton > button {
 }
 
 div.stButton > button:hover {
-    background: linear-gradient(100deg,#6240BB,#8061E5);
+    background: linear-gradient(
+        100deg,
+        #6240BB,
+        #8061E5
+    );
+
     color: white;
     border-color: #C4B5FD;
 }
@@ -395,7 +488,12 @@ div.stDownloadButton > button {
 /* REPORT EXPLANATION */
 
 .explain-panel {
-    background: linear-gradient(120deg,#252139,#20273A);
+    background: linear-gradient(
+        120deg,
+        #252139,
+        #20273A
+    );
+
     border: 1px solid #61528C;
     border-left: 5px solid #9B7CFF;
     border-radius: 14px;
@@ -412,6 +510,8 @@ div.stDownloadButton > button {
     margin-bottom: 7px;
 }
 
+/* STATUS */
+
 .status-card {
     background: rgba(35,160,130,0.12);
     border: 1px solid rgba(65,205,165,0.35);
@@ -422,6 +522,8 @@ div.stDownloadButton > button {
     font-weight: 750;
 }
 
+/* FOOTER */
+
 .footer {
     border-top: 1px solid #37324D;
     padding: 24px 5px;
@@ -431,11 +533,20 @@ div.stDownloadButton > button {
     font-size: 12px;
 }
 
+/* PROGRESS */
+
 .stProgress > div > div > div > div {
-    background: linear-gradient(90deg,#8B5CF6,#45D9E8);
+    background: linear-gradient(
+        90deg,
+        #8B5CF6,
+        #45D9E8
+    );
 }
 
+/* MOBILE */
+
 @media (max-width: 768px) {
+
     .hero-split {
         flex-direction: column;
         padding: 25px;
@@ -461,12 +572,13 @@ div.stDownloadButton > button {
         font-size: 17px;
     }
 }
+
 </style>
 """, unsafe_allow_html=True)
 
 
 # ============================================================
-# COMMON COMPONENTS
+# COMMON UI COMPONENTS
 # ============================================================
 
 def page_header(title):
@@ -495,75 +607,96 @@ def page_footer():
 
 
 def render_hero():
-    if DNA_BASE64:
+
+    if DNA_IMAGE_DATA:
         image_html = f"""
         <div class="hero-image">
-            <img src="data:image/png;base64,{DNA_BASE64}"
-                 alt="3D DNA double helix">
+            <img
+                src="{DNA_IMAGE_DATA}"
+                alt="3D DNA double helix"
+            />
         </div>
         """
     else:
         image_html = """
         <div class="hero-image">
-            <div style="font-size:100px;color:#67DCEB;">🧬</div>
+            <div style="font-size:100px;color:#67DCEB;">
+                🧬
+            </div>
         </div>
         """
 
     render_html(f"""
     <div class="hero hero-split">
+
         <div class="hero-content">
-            <div class="hero-kicker">GENOMIC ANALYSIS PLATFORM</div>
+
+            <div class="hero-kicker">
+                GENOMIC ANALYSIS PLATFORM
+            </div>
+
             <h1>RESIST<span>SCAN</span></h1>
+
             <div class="hero-description">
                 Analyze bacterial genome sequences and identify
                 candidate antimicrobial resistance markers using
                 NCBI AMRFinderPlus.
             </div>
+
             <div class="hero-pills">
                 <div class="hero-pill">🧬 AMR Detection</div>
                 <div class="hero-pill">▤ FASTA Analysis</div>
                 <div class="hero-pill">⚙ Organism Screening</div>
             </div>
+
         </div>
+
         {image_html}
+
     </div>
     """)
 
 
 def safe_display_dataframe(dataframe):
+
     df = dataframe.copy()
 
-    # Ensure unique string column names.
     seen = {}
     columns = []
 
     for column in df.columns:
+
         name = str(column)
+
         if name in seen:
             seen[name] += 1
             name = f"{name}_{seen[name]}"
         else:
             seen[name] = 0
+
         columns.append(name)
 
     df.columns = columns
 
-    # Convert values to safe display strings.
     safe_data = {}
 
     for column in df.columns:
+
         values = []
 
         for value in df[column]:
+
             if value is None:
                 values.append("")
                 continue
 
             try:
                 missing = pd.isna(value)
+
                 if getattr(missing, "ndim", 0) == 0 and bool(missing):
                     values.append("")
                     continue
+
             except (TypeError, ValueError):
                 pass
 
@@ -583,28 +716,41 @@ with st.sidebar:
     render_html("""
     <div style="padding:8px 4px 20px">
         <div class="brand-logo">🧬 RESIST<span>SCAN</span></div>
-        <div class="brand-subtitle">GENOMIC ANALYSIS PLATFORM</div>
+        <div class="brand-subtitle">
+            GENOMIC ANALYSIS PLATFORM
+        </div>
     </div>
     """)
 
     st.divider()
+
     st.markdown("### NAVIGATION")
 
-    for label, page in [
+    navigation = [
         ("⌂  Home", "Home"),
         ("⌕  Analysis", "Analysis"),
         ("▥  Results", "Results"),
         ("ⓘ  About", "About")
-    ]:
-        if st.button(label, key=f"nav_{page}", use_container_width=True):
+    ]
+
+    for label, page in navigation:
+
+        if st.button(
+            label,
+            key=f"nav_{page}",
+            use_container_width=True
+        ):
             navigate(page)
             st.rerun()
 
     st.divider()
+
     st.markdown("### ENGINE STATUS")
 
     render_html("""
-    <div class="status-card">● &nbsp; Interface Ready</div>
+    <div class="status-card">
+        ● &nbsp; Interface Ready
+    </div>
     """)
 
     if st.session_state.report is not None:
@@ -613,6 +759,7 @@ with st.sidebar:
         st.caption("No analysis loaded")
 
     st.divider()
+
     st.caption("ENGINE")
     st.markdown("**NCBI AMRFinderPlus**")
     st.caption("Research prototype — not for clinical use.")
@@ -625,9 +772,11 @@ with st.sidebar:
 if st.session_state.page == "Home":
 
     page_header("Genomic Intelligence Dashboard")
+
     render_hero()
 
     st.write("")
+
     section_label("PLATFORM CAPABILITIES")
     st.subheader("Your genomic analysis workspace")
 
@@ -668,6 +817,7 @@ if st.session_state.page == "Home":
         """)
 
     st.write("")
+
     section_label("ANALYSIS WORKFLOW")
     st.subheader("From genome to insights")
 
@@ -726,6 +876,7 @@ if st.session_state.page == "Home":
 elif st.session_state.page == "Analysis":
 
     page_header("Genome Analysis Workspace")
+
     section_label("01 / INPUT")
     st.title("Analyze a bacterial genome")
 
@@ -755,11 +906,14 @@ elif st.session_state.page == "Analysis":
     selected_organism = st.selectbox(
         "Organism",
         options=organism_names,
-        index=organism_names.index(st.session_state.selected_organism),
+        index=organism_names.index(
+            st.session_state.selected_organism
+        ),
         key="organism_selector"
     )
 
     st.session_state.selected_organism = selected_organism
+
     organism_value = ORGANISM_OPTIONS[selected_organism]
 
     if organism_value is None:
@@ -771,11 +925,13 @@ elif st.session_state.page == "Analysis":
         st.success(f"Selected organism: {selected_organism}")
 
     st.divider()
+
     st.subheader("02. Upload genome FASTA")
 
     uploaded = st.file_uploader(
         "Choose your FASTA file",
-        type=["fasta", "fa", "fna", "fas"]
+        type=["fasta", "fa", "fna", "fas"],
+        help="Supported extensions: FASTA, FA, FNA and FAS."
     )
 
     if uploaded is not None:
@@ -798,10 +954,12 @@ elif st.session_state.page == "Analysis":
             progress = st.progress(0)
 
             try:
+
                 with tempfile.NamedTemporaryFile(
                     delete=False,
                     suffix=".fasta"
                 ) as temp:
+
                     temp.write(uploaded.getvalue())
                     temp_path = temp.name
 
@@ -810,6 +968,7 @@ elif st.session_state.page == "Analysis":
                 with st.spinner(
                     "Running NCBI AMRFinderPlus genomic screening..."
                 ):
+
                     result = analyze_fasta(
                         temp_path,
                         organism=organism_value
@@ -821,6 +980,7 @@ elif st.session_state.page == "Analysis":
                 st.session_state.filename = uploaded.name
 
                 st.success("Genome analysis completed.")
+
                 st.info(
                     "Your analysis is ready. Open the Results page "
                     "to explore the findings."
@@ -834,12 +994,14 @@ elif st.session_state.page == "Analysis":
                 )
 
             except Exception as error:
+
                 st.error(f"Analysis failed: {error}")
 
                 with st.expander("Technical error details"):
                     st.exception(error)
 
             finally:
+
                 progress.empty()
 
                 if temp_path and Path(temp_path).exists():
@@ -851,6 +1013,7 @@ elif st.session_state.page == "Analysis":
     st.divider()
 
     with st.expander("Methodology and technical details"):
+
         st.write(
             "ResistScan uses NCBI AMRFinderPlus to identify known "
             "antimicrobial resistance genes and, when an organism "
@@ -869,6 +1032,7 @@ elif st.session_state.page == "Analysis":
 elif st.session_state.page == "Results":
 
     page_header("Genomic Analysis Results")
+
     section_label("02 / RESULTS")
     st.title("Analysis overview")
 
@@ -876,25 +1040,38 @@ elif st.session_state.page == "Results":
 
         report = st.session_state.report
 
-        st.caption(f"Input file: {st.session_state.filename}")
+        st.caption(
+            f"Input file: {st.session_state.filename}"
+        )
 
         render_html("""
         <div class="explain-panel">
+
             <h3>📖 Understanding Your Report</h3>
+
             This report summarizes the results of scanning your
             uploaded bacterial genome for known antimicrobial
             resistance markers.
+
             <ul>
-                <li><b>Gene matches:</b> Resistance-associated genes
-                identified in the genome.</li>
-                <li><b>Mutation loci:</b> Genetic changes associated
-                with resistance.</li>
-                <li><b>Antibiotic classes:</b> Antibiotic groups
-                linked to detected markers.</li>
+                <li>
+                    <b>Gene matches:</b> Resistance-associated genes
+                    identified in the genome.
+                </li>
+                <li>
+                    <b>Mutation loci:</b> Genetic changes associated
+                    with resistance.
+                </li>
+                <li>
+                    <b>Antibiotic classes:</b> Antibiotic groups
+                    linked to detected markers.
+                </li>
             </ul>
-            These findings are genetic clues, not confirmation that
-            an antibiotic will or will not work. Laboratory testing
-            is required for clinical decisions.
+
+            These findings are genetic clues, not confirmation
+            that an antibiotic will or will not work. Laboratory
+            testing is required for clinical decisions.
+
         </div>
         """)
 
@@ -930,7 +1107,10 @@ elif st.session_state.page == "Results":
             :, ~summary.columns.duplicated()
         ].copy()
 
+        # ANTIBIOTIC CLASS SUMMARY
+
         st.divider()
+
         section_label("ANTIBIOTIC ASSOCIATIONS")
         st.subheader("Antibiotic classes potentially affected")
 
@@ -1008,7 +1188,10 @@ elif st.session_state.page == "Results":
         else:
             st.info("No antibiotic classes were flagged.")
 
+        # GENE RESULTS
+
         st.divider()
+
         section_label("ACQUIRED RESISTANCE MARKERS")
         st.subheader("Candidate resistance gene matches")
 
@@ -1034,7 +1217,10 @@ elif st.session_state.page == "Results":
                 "This does not establish antibiotic susceptibility."
             )
 
+        # POINT MUTATION RESULTS
+
         st.divider()
+
         section_label("POINT MUTATION SCREENING")
         st.subheader("Point-mutation resistance loci")
 
@@ -1057,7 +1243,10 @@ elif st.session_state.page == "Results":
         else:
             st.info("No reportable point-mutation loci were found.")
 
+        # COMPLETE REPORT DOWNLOAD
+
         st.divider()
+
         section_label("EXPORT")
         st.subheader("Download your report")
 
@@ -1078,7 +1267,9 @@ elif st.session_state.page == "Results":
             st.json(report.get("diagnostics", {}))
 
         if report.get("warnings"):
+
             with st.expander("Important interpretation notes"):
+
                 for warning in report["warnings"]:
                     st.warning(warning)
 
@@ -1111,6 +1302,7 @@ elif st.session_state.page == "Results":
 elif st.session_state.page == "About":
 
     page_header("About ResistScan")
+
     section_label("03 / PROJECT")
     st.title("About the platform")
 
@@ -1144,6 +1336,7 @@ elif st.session_state.page == "About":
         """)
 
     st.write("")
+
     c3, c4 = st.columns(2)
 
     with c3:
@@ -1169,6 +1362,7 @@ elif st.session_state.page == "About":
         """)
 
     st.divider()
+
     st.subheader("Technology")
 
     st.markdown("""
