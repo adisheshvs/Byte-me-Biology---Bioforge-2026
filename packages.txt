@@ -1,0 +1,7 @@
+curl
+tar
+ncbi-blast+
+hmmer
+libcurl4-openssl-dev
+libgomp1
+perl
