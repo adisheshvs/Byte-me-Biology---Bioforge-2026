@@ -1,4 +1,3 @@
-
 import tempfile
 from pathlib import Path
 
@@ -43,10 +42,10 @@ def navigate(page):
 
 ORGANISM_OPTIONS = {
     "Not specified": None,
-    "Escherichia coli": "Escherichia coli",
-    "Salmonella enterica": "Salmonella enterica",
-    "Klebsiella pneumoniae": "Klebsiella pneumoniae",
-    "Staphylococcus aureus": "Staphylococcus aureus",
+    "Escherichia coli": "Escherichia",
+    "Salmonella enterica": "Salmonella",
+    "Klebsiella pneumoniae": "Klebsiella_pneumoniae",
+    "Staphylococcus aureus": "Staphylococcus_aureus",
 }
 
 
@@ -159,6 +158,7 @@ hr {
 # ============================================================
 
 def dna_animation():
+
     rungs = ""
 
     for i in range(15):
@@ -229,7 +229,6 @@ def display_results(report, filename):
     points = report["point_results"]
     summary = report["antibiotic_summary"].copy()
 
-    # Adapt summary column names for the table and chart.
     summary = summary.rename(columns={
         "antibiotic_class": "Antibiotic class",
         "class": "Antibiotic class",
@@ -270,7 +269,10 @@ def display_results(report, filename):
                 font_color="#F4F0E6"
             )
 
-            st.plotly_chart(fig, use_container_width=True)
+            st.plotly_chart(
+                fig,
+                use_container_width=True
+            )
 
     else:
         st.info("No antibiotic classes were flagged.")
@@ -403,6 +405,7 @@ if st.session_state.page == "Home":
     left, right = st.columns([1.5, 0.8])
 
     with left:
+
         st.markdown("""
         <div class="hero">
             <div class="kicker">GENOMIC ANALYSIS PLATFORM</div>
