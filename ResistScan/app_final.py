@@ -1,10 +1,9 @@
 
-import base64
 import tempfile
 from pathlib import Path
 
-import pandas as pd
 import streamlit as st
+import streamlit.components.v1 as components
 import plotly.express as px
 
 from amr_engine import analyze_fasta
@@ -21,8 +20,6 @@ st.set_page_config(
     layout="wide",
     initial_sidebar_state="expanded"
 )
-
-BASE_DIR = Path(__file__).resolve().parent
 
 
 # ============================================================
@@ -60,80 +57,11 @@ ORGANISM_OPTIONS = {
 
 
 # ============================================================
-# DNA IMAGE LOADER
-# Supports the actual uploaded GitHub filename:
-# dna_helix.png.jpeg
-# ============================================================
-
-POSSIBLE_DNA_FILES = [
-    "dna_helix.png",
-    "dna_helix.png.jpeg",
-    "dna_helix.jpeg",
-    "dna_helix.jpg",
-    "dna_helix.webp",
-]
-
-DNA_IMAGE = None
-
-for image_filename in POSSIBLE_DNA_FILES:
-    candidate = BASE_DIR / image_filename
-
-    if candidate.is_file():
-        DNA_IMAGE = candidate
-        break
-
-
-def load_dna_image():
-
-    if DNA_IMAGE is None:
-        return None
-
-    try:
-        image_bytes = DNA_IMAGE.read_bytes()
-
-        encoded = base64.b64encode(
-            image_bytes
-        ).decode("utf-8")
-
-        # Detect actual image format from its file signature.
-        if image_bytes.startswith(b"\x89PNG\r\n\x1a\n"):
-            mime_type = "image/png"
-
-        elif image_bytes.startswith(b"\xff\xd8\xff"):
-            mime_type = "image/jpeg"
-
-        elif image_bytes.startswith(b"RIFF") and image_bytes[8:12] == b"WEBP":
-            mime_type = "image/webp"
-
-        else:
-            mime_type = "image/jpeg"
-
-        return f"data:{mime_type};base64,{encoded}"
-
-    except Exception as error:
-        print(f"DNA image loading error: {error}")
-        return None
-
-
-DNA_IMAGE_DATA = load_dna_image()
-
-
-# ============================================================
-# HTML RENDERER
-# ============================================================
-
-def render_html(content):
-    st.html(content)
-
-
-# ============================================================
 # DESIGN SYSTEM
 # ============================================================
 
 st.markdown("""
 <style>
-
-/* GLOBAL */
 
 .stApp {
     background:
@@ -142,36 +70,13 @@ st.markdown("""
             rgba(104,72,180,0.16),
             transparent 28%
         ),
-        radial-gradient(
-            circle at 5% 95%,
-            rgba(44,173,194,0.08),
-            transparent 25%
-        ),
         #11111B;
-
     color: #F3F0FF;
 }
 
 [data-testid="stHeader"] {
-    background: rgba(17,17,27,0.95);
+    background: #11111B;
 }
-
-.block-container {
-    max-width: 1500px;
-    padding-top: 2rem;
-    padding-bottom: 3rem;
-}
-
-h1, h2, h3, h4 {
-    color: #F3F0FF !important;
-    font-weight: 750 !important;
-}
-
-p, label {
-    color: #B9B4D0;
-}
-
-/* SIDEBAR */
 
 [data-testid="stSidebar"] {
     background: linear-gradient(
@@ -183,33 +88,26 @@ p, label {
 }
 
 [data-testid="stSidebar"] * {
-    color: #EDEAFF;
+    color: #F3F0FF !important;
 }
 
-[data-testid="stSidebar"] hr,
-hr {
-    border-color: #37334F;
+h1, h2, h3, h4 {
+    color: #F3F0FF !important;
+    font-weight: 750 !important;
 }
 
-/* BRAND */
-
-.brand-logo {
-    font-size: 29px;
-    font-weight: 900;
-    letter-spacing: -1.5px;
-    color: #F3F0FF;
+p, label {
+    color: #C4C0D8;
 }
 
-.brand-logo span {
-    color: #A78BFA;
+.block-container {
+    max-width: 1500px;
+    padding-top: 2rem;
+    padding-bottom: 3rem;
 }
 
-.brand-subtitle {
-    font-size: 10px;
-    color: #9691AF;
-    letter-spacing: 2px;
-    font-weight: 700;
-    margin-top: 3px;
+[data-testid="stHeader"] {
+    background: rgba(17,17,27,0.95);
 }
 
 /* TOP BAR */
@@ -240,13 +138,32 @@ hr {
     background: rgba(124,92,210,0.12);
 }
 
+/* BRAND */
+
+.brand-logo {
+    font-size: 27px;
+    font-weight: 900;
+    letter-spacing: -1px;
+    color: #F3F0FF;
+}
+
+.brand-logo span {
+    color: #A78BFA;
+}
+
+.brand-subtitle {
+    font-size: 10px;
+    color: #9691AF;
+    letter-spacing: 2px;
+    font-weight: 700;
+    margin-top: 5px;
+}
+
 /* HERO */
 
 .hero {
-    overflow: hidden;
     border-radius: 23px;
     border: 1px solid #514477;
-
     background:
         radial-gradient(
             circle at 85% 45%,
@@ -259,24 +176,15 @@ hr {
             #1B1B31 55%,
             #172C3E 100%
         );
-
     box-shadow: 0 15px 45px rgba(0,0,0,0.22);
-}
-
-.hero-split {
+    min-height: 420px;
+    padding: 30px 35px;
     display: flex;
     align-items: center;
-    justify-content: space-between;
-    gap: 24px;
-    min-height: 410px;
-    padding: 30px 35px 30px 42px;
 }
 
 .hero-content {
-    flex: 1;
-    min-width: 0;
-    position: relative;
-    z-index: 2;
+    padding: 15px 5px;
 }
 
 .hero-kicker {
@@ -287,16 +195,16 @@ hr {
     margin-bottom: 16px;
 }
 
-.hero h1 {
-    color: #F3F0FF;
+.hero-title {
     font-size: clamp(42px,5vw,68px);
     line-height: 1.05;
     margin: 0;
     letter-spacing: -2px;
-    font-weight: 850;
+    font-weight: 900;
+    color: #F3F0FF;
 }
 
-.hero h1 span {
+.hero-title span {
     color: #A78BFA;
 }
 
@@ -305,14 +213,14 @@ hr {
     font-size: 16px;
     line-height: 1.7;
     color: #C4C0D8;
-    margin-top: 16px;
+    margin-top: 18px;
 }
 
 .hero-pills {
     display: flex;
     flex-wrap: wrap;
     gap: 10px;
-    margin-top: 24px;
+    margin-top: 25px;
 }
 
 .hero-pill {
@@ -325,77 +233,75 @@ hr {
     font-weight: 700;
 }
 
-/* DNA IMAGE */
-
-.hero-image {
-    flex: 0 0 36%;
-    display: flex;
-    justify-content: flex-end;
-    align-items: center;
-    min-width: 0;
-    position: relative;
-}
-
-.hero-image img {
-    width: 100%;
-    max-width: 350px;
-    height: 365px;
-    object-fit: contain;
-    display: block;
-
-    filter:
-        drop-shadow(0 0 18px rgba(69,217,232,0.32))
-        drop-shadow(0 0 35px rgba(139,92,246,0.15));
-}
-
 /* SECTION LABELS */
 
-.section-kicker {
+.kicker {
     color: #67DCEB;
     letter-spacing: 2.5px;
     font-size: 10px;
     font-weight: 800;
-    margin-bottom: 6px;
 }
 
 /* CARDS */
 
-.feature-card,
-.info-card {
+.card {
     background: linear-gradient(
         145deg,
         #211F32,
         #1B1A2A
     );
-
     border: 1px solid #39334F;
     border-radius: 17px;
     padding: 22px;
     min-height: 160px;
-
-    box-shadow: 0 8px 25px rgba(0,0,0,0.12);
 }
 
-.feature-icon {
-    font-size: 29px;
-    margin-bottom: 13px;
+.card h2 {
+    color: #A78BFA;
 }
 
-.feature-title {
+.card h3 {
     color: #F3F0FF;
-    font-weight: 800;
-    font-size: 17px;
-    margin-bottom: 8px;
 }
 
-.feature-text {
+.card p {
     color: #AAA5C4;
     font-size: 13px;
     line-height: 1.6;
 }
 
-.info-card h3 {
+/* BUTTONS */
+
+div.stButton > button {
+    background: linear-gradient(
+        100deg,
+        #7654D5,
+        #9B7CFF
+    );
+    color: white;
+    border: 1px solid #A78BFA;
+    border-radius: 10px;
+    min-height: 44px;
+    font-weight: 750;
+}
+
+div.stButton > button:hover {
+    background: linear-gradient(
+        100deg,
+        #6240BB,
+        #8061E5
+    );
+    color: white;
+    border-color: #C4B5FD;
+}
+
+div.stDownloadButton > button {
+    background: #242139;
     color: #C4B5FD;
+    border: 1px solid #68539D;
+    border-radius: 10px;
+    min-height: 42px;
+    font-weight: 700;
 }
 
 /* METRICS */
@@ -406,7 +312,6 @@ hr {
         #252139,
         #1C1B2D
     );
-
     border: 1px solid #494064;
     border-radius: 15px;
     padding: 17px;
@@ -421,43 +326,7 @@ hr {
     font-weight: 850;
 }
 
-/* BUTTONS */
-
-div.stButton > button {
-    background: linear-gradient(
-        100deg,
-        #7654D5,
-        #9B7CFF
-    );
-
-    color: white;
-    border: 1px solid #A78BFA;
-    border-radius: 10px;
-    min-height: 44px;
-    font-weight: 750;
-}
-
-div.stButton > button:hover {
-    background: linear-gradient(
-        100deg,
-        #6240BB,
-        #8061E5
-    );
-
-    color: white;
-    border-color: #C4B5FD;
-}
-
-div.stDownloadButton > button {
-    background: #242139;
-    color: #C4B5FD;
-    border: 1px solid #68539D;
-    border-radius: 10px;
-    min-height: 42px;
-    font-weight: 700;
-}
-
-/* INPUTS */
+/* UPLOADER */
 
 [data-testid="stFileUploader"] {
     background: #1D1C2D;
@@ -470,19 +339,12 @@ div.stDownloadButton > button {
     color: #EDEAFF;
 }
 
+/* SELECT */
+
 [data-baseweb="select"] > div {
     background: #242139;
     border-color: #554A76;
     color: #F3F0FF;
-}
-
-/* TABLES */
-
-[data-testid="stDataFrame"] {
-    background: #1D1C2D;
-    border: 1px solid #39334F;
-    border-radius: 12px;
-    overflow: hidden;
 }
 
 /* REPORT EXPLANATION */
@@ -493,7 +355,6 @@ div.stDownloadButton > button {
         #252139,
         #20273A
     );
-
     border: 1px solid #61528C;
     border-left: 5px solid #9B7CFF;
     border-radius: 14px;
@@ -533,39 +394,15 @@ div.stDownloadButton > button {
     font-size: 12px;
 }
 
-/* PROGRESS */
-
-.stProgress > div > div > div > div {
-    background: linear-gradient(
-        90deg,
-        #8B5CF6,
-        #45D9E8
-    );
-}
-
 /* MOBILE */
 
 @media (max-width: 768px) {
-
-    .hero-split {
-        flex-direction: column;
-        padding: 25px;
-        gap: 15px;
+    .hero {
+        padding: 20px;
     }
 
-    .hero h1 {
+    .hero-title {
         font-size: 42px;
-    }
-
-    .hero-image {
-        flex: 1;
-        width: 100%;
-        justify-content: center;
-    }
-
-    .hero-image img {
-        height: 250px;
-        max-width: 250px;
     }
 
     .topbar-title {
@@ -578,133 +415,595 @@ div.stDownloadButton > button {
 
 
 # ============================================================
-# COMMON UI COMPONENTS
+# THREE.JS 3D DNA MODEL
 # ============================================================
 
-def page_header(title):
-    render_html(f"""
-    <div class="topbar">
-        <div class="topbar-title">{title}</div>
-        <div class="prototype-tag">⚗ RESEARCH PROTOTYPE</div>
-    </div>
-    """)
+def dna_animation():
 
+    dna_html = r"""
+    <!DOCTYPE html>
+    <html>
+    <head>
+        <meta charset="UTF-8">
 
-def section_label(label):
-    render_html(
-        f'<div class="section-kicker">{label}</div>'
+        <style>
+            html, body {
+                margin: 0;
+                padding: 0;
+                width: 100%;
+                height: 100%;
+                overflow: hidden;
+                background: transparent;
+            }
+
+            #dna-container {
+                width: 100%;
+                height: 430px;
+                background: transparent;
+            }
+
+            canvas {
+                display: block;
+                outline: none;
+            }
+        </style>
+    </head>
+
+    <body>
+
+        <div id="dna-container"></div>
+
+        <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+
+        <script>
+
+        const container = document.getElementById("dna-container");
+
+        if (typeof THREE === "undefined") {
+
+            container.innerHTML =
+                "<p style='color:#67DCEB;text-align:center;padding-top:150px;font-family:Arial'>3D model could not load. Check internet access.</p>";
+
+        } else {
+
+            // SCENE
+
+            const scene = new THREE.Scene();
+
+            const camera = new THREE.PerspectiveCamera(
+                40,
+                container.clientWidth / container.clientHeight,
+                0.1,
+                100
+            );
+
+            camera.position.set(0, 0, 13);
+
+            const renderer = new THREE.WebGLRenderer({
+                alpha: true,
+                antialias: true
+            });
+
+            renderer.setPixelRatio(
+                Math.min(window.devicePixelRatio, 2)
+            );
+
+            renderer.setSize(
+                container.clientWidth,
+                container.clientHeight
+            );
+
+            container.appendChild(renderer.domElement);
+
+            // LIGHTING
+
+            scene.add(
+                new THREE.AmbientLight(0xffffff, 1.2)
+            );
+
+            const blueLight = new THREE.PointLight(
+                0x36bfff,
+                3,
+                30
+            );
+
+            blueLight.position.set(4, 4, 6);
+            scene.add(blueLight);
+
+            const violetLight = new THREE.PointLight(
+                0x9865ff,
+                2,
+                30
+            );
+
+            violetLight.position.set(-4, -3, 4);
+            scene.add(violetLight);
+
+            const frontLight = new THREE.PointLight(
+                0xffffff,
+                1.5,
+                25
+            );
+
+            frontLight.position.set(0, 2, 8);
+            scene.add(frontLight);
+
+            // DNA GROUP
+
+            const dna = new THREE.Group();
+            scene.add(dna);
+
+            // MATERIALS
+
+            const blueMaterial = new THREE.MeshStandardMaterial({
+                color: 0x16bfff,
+                metalness: 0.65,
+                roughness: 0.22,
+                emissive: 0x064c83,
+                emissiveIntensity: 0.5
+            });
+
+            const pinkMaterial = new THREE.MeshStandardMaterial({
+                color: 0xf12c91,
+                metalness: 0.55,
+                roughness: 0.25,
+                emissive: 0x690b42,
+                emissiveIntensity: 0.4
+            });
+
+            const rungMaterials = [
+                new THREE.MeshStandardMaterial({
+                    color: 0x7cecff,
+                    metalness: 0.5,
+                    roughness: 0.25
+                }),
+
+                new THREE.MeshStandardMaterial({
+                    color: 0xa78bfa,
+                    metalness: 0.5,
+                    roughness: 0.25
+                })
+            ];
+
+            // HELIX DIMENSIONS
+
+            const turns = 4;
+            const modelHeight = 8;
+            const radius = 1.35;
+            const segments = 500;
+
+            // CREATE ONE HELICAL STRAND
+
+            function createStrand(offset, material) {
+
+                const points = [];
+
+                for (let i = 0; i <= segments; i++) {
+
+                    const t = i / segments;
+
+                    const angle =
+                        t * Math.PI * 2 * turns + offset;
+
+                    const x = radius * Math.cos(angle);
+                    const y = modelHeight * (t - 0.5);
+                    const z = radius * Math.sin(angle);
+
+                    points.push(
+                        new THREE.Vector3(x, y, z)
+                    );
+                }
+
+                const curve = new THREE.CatmullRomCurve3(
+                    points
+                );
+
+                const geometry = new THREE.TubeGeometry(
+                    curve,
+                    segments,
+                    0.085,
+                    10,
+                    false
+                );
+
+                const strand = new THREE.Mesh(
+                    geometry,
+                    material
+                );
+
+                dna.add(strand);
+            }
+
+            // TWO INTERTWINED STRANDS
+
+            createStrand(0, blueMaterial);
+            createStrand(Math.PI, pinkMaterial);
+
+            // BASE PAIRS
+
+            const rungGeometry =
+                new THREE.CylinderGeometry(
+                    0.035,
+                    0.035,
+                    1,
+                    10
+                );
+
+            const sphereGeometry =
+                new THREE.SphereGeometry(
+                    0.095,
+                    16,
+                    16
+                );
+
+            function addRung(pointA, pointB, material) {
+
+                const direction =
+                    new THREE.Vector3().subVectors(
+                        pointB,
+                        pointA
+                    );
+
+                const midpoint =
+                    new THREE.Vector3().addVectors(
+                        pointA,
+                        pointB
+                    ).multiplyScalar(0.5);
+
+                const rung = new THREE.Mesh(
+                    rungGeometry,
+                    material
+                );
+
+                rung.position.copy(midpoint);
+
+                rung.scale.y = direction.length();
+
+                rung.quaternion.setFromUnitVectors(
+                    new THREE.Vector3(0, 1, 0),
+                    direction.clone().normalize()
+                );
+
+                dna.add(rung);
+
+                // First endpoint
+
+                const endA = new THREE.Mesh(
+                    sphereGeometry,
+                    blueMaterial
+                );
+
+                endA.position.copy(pointA);
+                dna.add(endA);
+
+                // Second endpoint
+
+                const endB = new THREE.Mesh(
+                    sphereGeometry,
+                    pinkMaterial
+                );
+
+                endB.position.copy(pointB);
+                dna.add(endB);
+            }
+
+            const rungCount = 42;
+
+            for (let i = 0; i < rungCount; i++) {
+
+                const t = i / (rungCount - 1);
+
+                const angle =
+                    t * Math.PI * 2 * turns;
+
+                const y =
+                    modelHeight * (t - 0.5);
+
+                const pointA = new THREE.Vector3(
+                    radius * Math.cos(angle),
+                    y,
+                    radius * Math.sin(angle)
+                );
+
+                const pointB = new THREE.Vector3(
+                    radius * Math.cos(angle + Math.PI),
+                    y,
+                    radius * Math.sin(angle + Math.PI)
+                );
+
+                addRung(
+                    pointA,
+                    pointB,
+                    rungMaterials[i % 2]
+                );
+            }
+
+            // MODEL POSITION
+
+            dna.rotation.z = 0.12;
+
+            // ANIMATION
+
+            function animate() {
+
+                requestAnimationFrame(animate);
+
+                // Continuous 360-degree rotation
+
+                dna.rotation.y += 0.008;
+
+                // Gentle secondary movement
+
+                dna.rotation.x =
+                    Math.sin(Date.now() * 0.0004) * 0.12;
+
+                renderer.render(scene, camera);
+            }
+
+            animate();
+
+            // RESPONSIVE RESIZE
+
+            window.addEventListener("resize", () => {
+
+                const width = container.clientWidth;
+                const height = container.clientHeight;
+
+                camera.aspect = width / height;
+                camera.updateProjectionMatrix();
+
+                renderer.setSize(width, height);
+            });
+
+        }
+
+        </script>
+
+    </body>
+    </html>
+    """
+
+    components.html(
+        dna_html,
+        height=440,
+        scrolling=False
     )
 
 
+# ============================================================
+# COMMON UI
+# ============================================================
+
+def page_header(title):
+
+    st.markdown(f"""
+    <div class="topbar">
+        <div class="topbar-title">{title}</div>
+        <div class="prototype-tag">
+            ⚗ RESEARCH PROTOTYPE
+        </div>
+    </div>
+    """, unsafe_allow_html=True)
+
+
 def page_footer():
-    render_html("""
+
+    st.markdown("""
     <div class="footer">
-        <b>RESISTSCAN</b> · NCBI AMRFinderPlus · Genomic Intelligence Platform
+        <b>RESISTSCAN</b> · NCBI AMRFinderPlus
+        · Genomic Intelligence Platform
+
         <br><br>
-        Research prototype only. Not intended for clinical diagnosis.
+
+        Research prototype only.
+        Not intended for clinical diagnosis.
     </div>
-    """)
+    """, unsafe_allow_html=True)
 
 
-def render_hero():
+# ============================================================
+# RESULTS DISPLAY
+# ============================================================
 
-    if DNA_IMAGE_DATA:
-        image_html = f"""
-        <div class="hero-image">
-            <img
-                src="{DNA_IMAGE_DATA}"
-                alt="3D DNA double helix"
-            />
-        </div>
-        """
+def display_results(report, filename):
+
+    st.subheader("Genome overview")
+
+    cols = st.columns(5)
+
+    metrics = [
+        ("Genome bases", report["genome_length"]),
+        ("Sequences", report["sequence_count"]),
+        ("Reference markers", report["reference_count"]),
+        ("Gene matches", report["gene_match_count"]),
+        ("Mutation loci", report["point_match_count"])
+    ]
+
+    for col, (label, value) in zip(cols, metrics):
+        col.metric(label, f"{value:,}")
+
+    genes = report["gene_results"]
+    points = report["point_results"]
+
+    summary = report["antibiotic_summary"].copy()
+
+    summary = summary.rename(columns={
+        "antibiotic_class": "Antibiotic class",
+        "class": "Antibiotic class",
+        "subclass": "Subclass",
+        "supporting_markers": "Supporting markers",
+        "highest_confidence": "Highest confidence",
+        "marker_count": "Marker count"
+    })
+
+    st.markdown("""
+    <div class="explain-panel">
+        <h3>Understanding your report</h3>
+
+        This report summarizes the results of screening
+        your uploaded bacterial genome for known
+        antimicrobial resistance markers.
+
+        <ul>
+            <li>
+                <b>Gene matches:</b> Candidate resistance-associated
+                genes identified in the genome.
+            </li>
+
+            <li>
+                <b>Mutation loci:</b> Genetic loci associated
+                with known resistance mechanisms.
+            </li>
+
+            <li>
+                <b>Antibiotic classes:</b> Antibiotic groups
+                linked to detected candidate markers.
+            </li>
+        </ul>
+
+        These findings are genetic evidence, not confirmation
+        of clinical antibiotic susceptibility. Laboratory
+        testing is required for clinical decisions.
+    </div>
+    """, unsafe_allow_html=True)
+
+    # ANTIBIOTIC SUMMARY
+
+    st.divider()
+
+    st.subheader("Antibiotic classes potentially affected")
+
+    if not summary.empty:
+
+        st.dataframe(
+            summary,
+            use_container_width=True,
+            hide_index=True
+        )
+
+        required_columns = {
+            "Antibiotic class",
+            "Marker count",
+            "Highest confidence"
+        }
+
+        if required_columns.issubset(summary.columns):
+
+            fig = px.bar(
+                summary,
+                x="Antibiotic class",
+                y="Marker count",
+                color="Highest confidence",
+                template="plotly_dark",
+                title="Candidate marker distribution",
+                color_discrete_sequence=[
+                    "#A78BFA",
+                    "#45D9E8",
+                    "#7C6FEA"
+                ]
+            )
+
+            fig.update_layout(
+                paper_bgcolor="#1D1C2D",
+                plot_bgcolor="#1D1C2D",
+                font_color="#EDEAFF",
+                title_font_color="#C4B5FD"
+            )
+
+            st.plotly_chart(
+                fig,
+                use_container_width=True
+            )
+
     else:
-        image_html = """
-        <div class="hero-image">
-            <div style="font-size:100px;color:#67DCEB;">
-                🧬
-            </div>
-        </div>
-        """
 
-    render_html(f"""
-    <div class="hero hero-split">
+        st.info("No antibiotic classes were flagged.")
 
-        <div class="hero-content">
+    # GENE RESULTS
 
-            <div class="hero-kicker">
-                GENOMIC ANALYSIS PLATFORM
-            </div>
+    st.divider()
 
-            <h1>RESIST<span>SCAN</span></h1>
+    st.subheader("Candidate resistance gene markers")
 
-            <div class="hero-description">
-                Analyze bacterial genome sequences and identify
-                candidate antimicrobial resistance markers using
-                NCBI AMRFinderPlus.
-            </div>
+    if not genes.empty:
 
-            <div class="hero-pills">
-                <div class="hero-pill">🧬 AMR Detection</div>
-                <div class="hero-pill">▤ FASTA Analysis</div>
-                <div class="hero-pill">⚙ Organism Screening</div>
-            </div>
+        st.dataframe(
+            genes,
+            use_container_width=True,
+            hide_index=True
+        )
 
-        </div>
+        st.download_button(
+            "Download gene matches CSV",
+            genes.to_csv(index=False).encode("utf-8"),
+            "resistscan_genes.csv",
+            "text/csv"
+        )
 
-        {image_html}
+    else:
 
-    </div>
-    """)
+        st.info(
+            "No reportable acquired gene markers were found."
+        )
 
+    # POINT MUTATIONS
 
-def safe_display_dataframe(dataframe):
+    st.divider()
 
-    df = dataframe.copy()
+    st.subheader("Point-mutation resistance loci")
 
-    seen = {}
-    columns = []
+    if not points.empty:
 
-    for column in df.columns:
+        st.dataframe(
+            points,
+            use_container_width=True,
+            hide_index=True
+        )
 
-        name = str(column)
+        st.download_button(
+            "Download mutation results CSV",
+            points.to_csv(index=False).encode("utf-8"),
+            "resistscan_mutations.csv",
+            "text/csv"
+        )
 
-        if name in seen:
-            seen[name] += 1
-            name = f"{name}_{seen[name]}"
-        else:
-            seen[name] = 0
+    else:
 
-        columns.append(name)
+        st.info(
+            "No reportable point-mutation loci were found."
+        )
 
-    df.columns = columns
+    # HTML REPORT
 
-    safe_data = {}
+    st.divider()
 
-    for column in df.columns:
+    st.subheader("Download full report")
 
-        values = []
+    html = build_html_report(
+        report,
+        filename
+    )
 
-        for value in df[column]:
+    st.download_button(
+        "Download HTML report",
+        html.encode("utf-8"),
+        "resistscan_report.html",
+        "text/html",
+        use_container_width=True
+    )
 
-            if value is None:
-                values.append("")
-                continue
+    # DIAGNOSTICS
 
-            try:
-                missing = pd.isna(value)
+    with st.expander("Technical diagnostics"):
 
-                if getattr(missing, "ndim", 0) == 0 and bool(missing):
-                    values.append("")
-                    continue
+        st.json(report.get("diagnostics", {}))
 
-            except (TypeError, ValueError):
-                pass
+    if report.get("warnings"):
 
-            values.append(str(value))
+        with st.expander("Important interpretation notes"):
 
-        safe_data[column] = values
-
-    return pd.DataFrame(safe_data, dtype="object")
+            for warning in report["warnings"]:
+                st.warning(warning)
 
 
 # ============================================================
@@ -713,45 +1012,59 @@ def safe_display_dataframe(dataframe):
 
 with st.sidebar:
 
-    render_html("""
+    st.markdown("""
     <div style="padding:8px 4px 20px">
-        <div class="brand-logo">🧬 RESIST<span>SCAN</span></div>
+        <div class="brand-logo">
+            🧬 RESIST<span>SCAN</span>
+        </div>
+
         <div class="brand-subtitle">
             GENOMIC ANALYSIS PLATFORM
         </div>
     </div>
-    """)
+    """, unsafe_allow_html=True)
 
     st.divider()
 
     st.markdown("### NAVIGATION")
 
-    navigation = [
-        ("⌂  Home", "Home"),
-        ("⌕  Analysis", "Analysis"),
-        ("▥  Results", "Results"),
-        ("ⓘ  About", "About")
-    ]
+    st.button(
+        "⌂  Home",
+        use_container_width=True,
+        on_click=navigate,
+        args=("Home",)
+    )
 
-    for label, page in navigation:
+    st.button(
+        "⌕  Analysis",
+        use_container_width=True,
+        on_click=navigate,
+        args=("Analysis",)
+    )
 
-        if st.button(
-            label,
-            key=f"nav_{page}",
-            use_container_width=True
-        ):
-            navigate(page)
-            st.rerun()
+    st.button(
+        "▤  Results",
+        use_container_width=True,
+        on_click=navigate,
+        args=("Results",)
+    )
+
+    st.button(
+        "ⓘ  About",
+        use_container_width=True,
+        on_click=navigate,
+        args=("About",)
+    )
 
     st.divider()
 
     st.markdown("### ENGINE STATUS")
 
-    render_html("""
+    st.markdown("""
     <div class="status-card">
         ● &nbsp; Interface Ready
     </div>
-    """)
+    """, unsafe_allow_html=True)
 
     if st.session_state.report is not None:
         st.success("Analysis available")
@@ -761,8 +1074,11 @@ with st.sidebar:
     st.divider()
 
     st.caption("ENGINE")
-    st.markdown("**NCBI AMRFinderPlus**")
-    st.caption("Research prototype — not for clinical use.")
+    st.write("NCBI AMRFinderPlus")
+
+    st.caption(
+        "Research prototype — not for clinical use."
+    )
 
 
 # ============================================================
@@ -773,91 +1089,117 @@ if st.session_state.page == "Home":
 
     page_header("Genomic Intelligence Dashboard")
 
-    render_hero()
+    left, right = st.columns(
+        [1.45, 1],
+        vertical_alignment="center"
+    )
+
+    with left:
+
+        st.markdown("""
+        <div class="hero">
+            <div class="hero-content">
+
+                <div class="hero-kicker">
+                    GENOMIC ANALYSIS PLATFORM
+                </div>
+
+                <h1 class="hero-title">
+                    RESIST<span>SCAN</span>
+                </h1>
+
+                <div class="hero-description">
+                    Analyze bacterial genome sequences and identify
+                    candidate antimicrobial resistance markers using
+                    NCBI AMRFinderPlus.
+                </div>
+
+                <div class="hero-pills">
+                    <div class="hero-pill">
+                        🧬 AMR Detection
+                    </div>
+
+                    <div class="hero-pill">
+                        ▤ FASTA Analysis
+                    </div>
+
+                    <div class="hero-pill">
+                        ⚙ Organism Screening
+                    </div>
+                </div>
+
+            </div>
+        </div>
+        """, unsafe_allow_html=True)
+
+    with right:
+
+        dna_animation()
 
     st.write("")
 
-    section_label("PLATFORM CAPABILITIES")
-    st.subheader("Your genomic analysis workspace")
+    st.markdown(
+        '<div class="kicker">PLATFORM CAPABILITIES</div>',
+        unsafe_allow_html=True
+    )
+
+    st.title("Your genomic analysis workspace")
 
     c1, c2, c3 = st.columns(3)
 
     with c1:
-        render_html("""
-        <div class="feature-card">
-            <div class="feature-icon">🧬</div>
-            <div class="feature-title">Genome Screening</div>
-            <div class="feature-text">
-                Upload bacterial genomic sequences in FASTA format.
-            </div>
+
+        st.markdown("""
+        <div class="card">
+            <h2>🧬</h2>
+            <h3>Genome Screening</h3>
+            <p>
+                Upload bacterial genome sequences
+                in FASTA format for analysis.
+            </p>
         </div>
-        """)
+        """, unsafe_allow_html=True)
 
     with c2:
-        render_html("""
-        <div class="feature-card">
-            <div class="feature-icon">🔬</div>
-            <div class="feature-title">Candidate AMR Markers</div>
-            <div class="feature-text">
-                Identify resistance-associated genes and applicable
-                point-mutation markers.
-            </div>
+
+        st.markdown("""
+        <div class="card">
+            <h2>🔬</h2>
+            <h3>Candidate AMR Markers</h3>
+            <p>
+                Explore candidate acquired resistance genes
+                and applicable point-mutation findings.
+            </p>
         </div>
-        """)
+        """, unsafe_allow_html=True)
 
     with c3:
-        render_html("""
-        <div class="feature-card">
-            <div class="feature-icon">📄</div>
-            <div class="feature-title">Research Reports</div>
-            <div class="feature-text">
-                Explore genomic findings and download reports.
-            </div>
+
+        st.markdown("""
+        <div class="card">
+            <h2>📄</h2>
+            <h3>Research Reports</h3>
+            <p>
+                Review genomic findings and download
+                analysis reports.
+            </p>
         </div>
-        """)
+        """, unsafe_allow_html=True)
 
     st.write("")
 
-    section_label("ANALYSIS WORKFLOW")
-    st.subheader("From genome to insights")
-
-    w1, w2, w3 = st.columns(3)
-
-    with w1:
-        render_html("""
-        <div class="info-card">
-            <h3>01 · Upload</h3>
-            <p>Choose your bacterial FASTA genome file.</p>
-        </div>
-        """)
-
-    with w2:
-        render_html("""
-        <div class="info-card">
-            <h3>02 · Analyze</h3>
-            <p>Screen the genome using NCBI AMRFinderPlus.</p>
-        </div>
-        """)
-
-    with w3:
-        render_html("""
-        <div class="info-card">
-            <h3>03 · Explore</h3>
-            <p>Review candidate markers and download reports.</p>
-        </div>
-        """)
-
-    st.write("")
-
-    render_html("""
+    st.markdown("""
     <div class="explain-panel">
         <h3>Research-focused genomic screening</h3>
-        ResistScan makes antimicrobial resistance marker screening
-        easier to explore and understand. Its findings are genetic
-        evidence and must not be treated as clinical susceptibility
-        results.
+
+        ResistScan helps explore antimicrobial resistance
+        markers in bacterial genome sequences.
+
+        Its results represent candidate genetic evidence
+        and must not be interpreted as clinical
+        antibiotic susceptibility results.
     </div>
-    """)
+    """, unsafe_allow_html=True)
 
     st.button(
         "Start Genome Analysis →",
@@ -877,39 +1219,29 @@ elif st.session_state.page == "Analysis":
 
     page_header("Genome Analysis Workspace")
 
-    section_label("01 / INPUT")
+    st.markdown(
+        '<div class="kicker">01 / INPUT</div>',
+        unsafe_allow_html=True
+    )
+
     st.title("Analyze a bacterial genome")
 
     st.write(
-        "Select the organism and upload its corresponding "
-        "genomic FASTA sequence."
+        "Select the organism and upload its genome FASTA file."
     )
 
-    render_html("""
-    <div class="info-card">
-        <h3>🧬 Genome screening</h3>
-        <p>
-        Submit a FASTA file to screen for known antimicrobial
-        resistance genes and applicable point mutations.
-        </p>
-    </div>
-    """)
-
-    st.write("")
-    st.subheader("01. Select organism")
-
-    organism_names = list(ORGANISM_OPTIONS.keys())
-
-    if st.session_state.selected_organism not in organism_names:
-        st.session_state.selected_organism = "Not specified"
-
     selected_organism = st.selectbox(
-        "Organism",
-        options=organism_names,
-        index=organism_names.index(
+        "Select organism",
+        options=list(ORGANISM_OPTIONS.keys()),
+        index=list(ORGANISM_OPTIONS.keys()).index(
             st.session_state.selected_organism
         ),
-        key="organism_selector"
+        key="organism_selector",
+        help=(
+            "Choose the organism matching your uploaded genome. "
+            "An incorrect organism selection may affect "
+            "organism-dependent screening."
+        )
     )
 
     st.session_state.selected_organism = selected_organism
@@ -917,32 +1249,40 @@ elif st.session_state.page == "Analysis":
     organism_value = ORGANISM_OPTIONS[selected_organism]
 
     if organism_value is None:
+
         st.info(
-            "No organism specified. Organism-dependent "
+            "Organism not specified. Organism-dependent "
             "point-mutation screening may be limited."
         )
+
     else:
-        st.success(f"Selected organism: {selected_organism}")
+
+        st.success(
+            f"Selected organism: {selected_organism}"
+        )
 
     st.divider()
 
-    st.subheader("02. Upload genome FASTA")
+    st.subheader("Upload genome FASTA")
 
     uploaded = st.file_uploader(
-        "Choose your FASTA file",
+        "Choose FASTA file",
         type=["fasta", "fa", "fna", "fas"],
-        help="Supported extensions: FASTA, FA, FNA and FAS."
+        help="Upload a bacterial genome sequence in FASTA format."
     )
 
     if uploaded is not None:
 
-        st.success(f"File selected: {uploaded.name}")
+        st.success(
+            f"Selected file: {uploaded.name}"
+        )
 
-        file_size = len(uploaded.getvalue()) / (1024 * 1024)
-        st.caption(f"File size: {file_size:.2f} MB")
+        st.caption(
+            f"File size: "
+            f"{len(uploaded.getvalue()) / (1024 * 1024):.2f} MB"
+        )
 
         st.divider()
-        st.subheader("03. Run genomic analysis")
 
         if st.button(
             "🚀 Run AMR Analysis",
@@ -966,7 +1306,7 @@ elif st.session_state.page == "Analysis":
                 progress.progress(20)
 
                 with st.spinner(
-                    "Running NCBI AMRFinderPlus genomic screening..."
+                    "Running NCBI AMRFinderPlus genome analysis..."
                 ):
 
                     result = analyze_fasta(
@@ -979,25 +1319,24 @@ elif st.session_state.page == "Analysis":
                 st.session_state.report = result
                 st.session_state.filename = uploaded.name
 
-                st.success("Genome analysis completed.")
-
-                st.info(
-                    "Your analysis is ready. Open the Results page "
-                    "to explore the findings."
+                st.success(
+                    "Analysis completed successfully."
                 )
 
                 st.button(
-                    "View Analysis Results →",
-                    use_container_width=True,
+                    "View Results →",
                     on_click=navigate,
                     args=("Results",)
                 )
 
             except Exception as error:
 
-                st.error(f"Analysis failed: {error}")
+                st.error(
+                    f"Analysis failed: {error}"
+                )
 
                 with st.expander("Technical error details"):
+
                     st.exception(error)
 
             finally:
@@ -1008,18 +1347,19 @@ elif st.session_state.page == "Analysis":
                     Path(temp_path).unlink()
 
     else:
-        st.info("Upload a FASTA file to begin genome analysis.")
 
-    st.divider()
+        st.info(
+            "Select a FASTA file to begin."
+        )
 
-    with st.expander("Methodology and technical details"):
+    with st.expander("Methodology"):
 
         st.write(
-            "ResistScan uses NCBI AMRFinderPlus to identify known "
-            "antimicrobial resistance genes and, when an organism "
-            "is specified, applicable resistance point mutations. "
-            "Results depend on the selected organism, database "
-            "version and input sequence quality."
+            "ResistScan uses NCBI AMRFinderPlus to identify "
+            "known antimicrobial resistance genes and, when "
+            "an organism is specified, applicable resistance "
+            "point mutations. Results depend on the selected "
+            "organism, database version and input sequence quality."
         )
 
     page_footer()
@@ -1033,261 +1373,32 @@ elif st.session_state.page == "Results":
 
     page_header("Genomic Analysis Results")
 
-    section_label("02 / RESULTS")
-    st.title("Analysis overview")
+    st.markdown(
+        '<div class="kicker">02 / RESULTS</div>',
+        unsafe_allow_html=True
+    )
+
+    st.title("Analysis results")
 
     if st.session_state.report is not None:
-
-        report = st.session_state.report
 
         st.caption(
             f"Input file: {st.session_state.filename}"
         )
 
-        render_html("""
-        <div class="explain-panel">
-
-            <h3>📖 Understanding Your Report</h3>
-
-            This report summarizes the results of scanning your
-            uploaded bacterial genome for known antimicrobial
-            resistance markers.
-
-            <ul>
-                <li>
-                    <b>Gene matches:</b> Resistance-associated genes
-                    identified in the genome.
-                </li>
-                <li>
-                    <b>Mutation loci:</b> Genetic changes associated
-                    with resistance.
-                </li>
-                <li>
-                    <b>Antibiotic classes:</b> Antibiotic groups
-                    linked to detected markers.
-                </li>
-            </ul>
-
-            These findings are genetic clues, not confirmation
-            that an antibiotic will or will not work. Laboratory
-            testing is required for clinical decisions.
-
-        </div>
-        """)
-
-        section_label("GENOME STATISTICS")
-        st.subheader("Genome overview")
-
-        metrics = [
-            ("Genome bases", report["genome_length"]),
-            ("Sequences", report["sequence_count"]),
-            ("Reference markers", report["reference_count"]),
-            ("Gene matches", report["gene_match_count"]),
-            ("Mutation loci", report["point_match_count"])
-        ]
-
-        metric_cols = st.columns(5)
-
-        for col, (label, value) in zip(metric_cols, metrics):
-            col.metric(label, f"{int(value):,}")
-
-        genes = report["gene_results"].copy()
-        points = report["point_results"].copy()
-        summary = report["antibiotic_summary"].copy()
-
-        summary = summary.rename(columns={
-            "antibiotic_class": "Antibiotic class",
-            "subclass": "Subclass",
-            "supporting_markers": "Supporting markers",
-            "highest_confidence": "Highest confidence",
-            "marker_count": "Marker count"
-        })
-
-        summary = summary.loc[
-            :, ~summary.columns.duplicated()
-        ].copy()
-
-        # ANTIBIOTIC CLASS SUMMARY
-
-        st.divider()
-
-        section_label("ANTIBIOTIC ASSOCIATIONS")
-        st.subheader("Antibiotic classes potentially affected")
-
-        st.caption(
-            "Associations based on detected candidate genetic markers. "
-            "These are not clinical susceptibility predictions."
-        )
-
-        if not summary.empty:
-
-            st.dataframe(
-                safe_display_dataframe(summary),
-                use_container_width=True,
-                hide_index=True
-            )
-
-            required_columns = {
-                "Antibiotic class",
-                "Marker count",
-                "Highest confidence"
-            }
-
-            if required_columns.issubset(summary.columns):
-
-                chart_data = summary.copy()
-
-                chart_data["Marker count"] = pd.to_numeric(
-                    chart_data["Marker count"],
-                    errors="coerce"
-                ).fillna(0)
-
-                chart_data["Antibiotic class"] = (
-                    chart_data["Antibiotic class"].astype(str)
-                )
-
-                chart_data["Highest confidence"] = (
-                    chart_data["Highest confidence"].astype(str)
-                )
-
-                fig = px.bar(
-                    chart_data,
-                    x="Antibiotic class",
-                    y="Marker count",
-                    color="Highest confidence",
-                    template="plotly_dark",
-                    title="Candidate marker distribution",
-                    color_discrete_sequence=[
-                        "#A78BFA",
-                        "#45D9E8",
-                        "#7C6FEA"
-                    ]
-                )
-
-                fig.update_layout(
-                    paper_bgcolor="#1D1C2D",
-                    plot_bgcolor="#1D1C2D",
-                    font_color="#EDEAFF",
-                    title_font_color="#C4B5FD",
-                    margin=dict(l=15, r=15, t=55, b=15),
-                    xaxis=dict(
-                        gridcolor="#39334F",
-                        zerolinecolor="#39334F"
-                    ),
-                    yaxis=dict(
-                        gridcolor="#39334F",
-                        zerolinecolor="#39334F"
-                    )
-                )
-
-                st.plotly_chart(
-                    fig,
-                    use_container_width=True
-                )
-
-        else:
-            st.info("No antibiotic classes were flagged.")
-
-        # GENE RESULTS
-
-        st.divider()
-
-        section_label("ACQUIRED RESISTANCE MARKERS")
-        st.subheader("Candidate resistance gene matches")
-
-        if not genes.empty:
-
-            st.dataframe(
-                safe_display_dataframe(genes),
-                use_container_width=True,
-                hide_index=True
-            )
-
-            st.download_button(
-                "⬇ Download gene matches CSV",
-                genes.to_csv(index=False).encode("utf-8"),
-                "resistscan_genes.csv",
-                "text/csv",
-                use_container_width=True
-            )
-
-        else:
-            st.info(
-                "No reportable acquired gene markers were found. "
-                "This does not establish antibiotic susceptibility."
-            )
-
-        # POINT MUTATION RESULTS
-
-        st.divider()
-
-        section_label("POINT MUTATION SCREENING")
-        st.subheader("Point-mutation resistance loci")
-
-        if not points.empty:
-
-            st.dataframe(
-                safe_display_dataframe(points),
-                use_container_width=True,
-                hide_index=True
-            )
-
-            st.download_button(
-                "⬇ Download mutation results CSV",
-                points.to_csv(index=False).encode("utf-8"),
-                "resistscan_mutations.csv",
-                "text/csv",
-                use_container_width=True
-            )
-
-        else:
-            st.info("No reportable point-mutation loci were found.")
-
-        # COMPLETE REPORT DOWNLOAD
-
-        st.divider()
-
-        section_label("EXPORT")
-        st.subheader("Download your report")
-
-        html_report = build_html_report(
-            report,
+        display_results(
+            st.session_state.report,
             st.session_state.filename or "genome.fasta"
         )
 
-        st.download_button(
-            "⬇ Download complete HTML report",
-            html_report.encode("utf-8"),
-            "resistscan_report.html",
-            "text/html",
-            use_container_width=True
-        )
-
-        with st.expander("Technical diagnostics"):
-            st.json(report.get("diagnostics", {}))
-
-        if report.get("warnings"):
-
-            with st.expander("Important interpretation notes"):
-
-                for warning in report["warnings"]:
-                    st.warning(warning)
-
     else:
 
-        render_html("""
-        <div class="info-card">
-            <h3>No analysis loaded</h3>
-            <p>
-            Upload a bacterial FASTA genome and run an analysis
-            before viewing the results.
-            </p>
-        </div>
-        """)
+        st.info(
+            "No analysis available. Upload a FASTA file first."
+        )
 
         st.button(
-            "Go to Genome Analysis →",
-            use_container_width=True,
+            "Go to Analysis →",
             on_click=navigate,
             args=("Analysis",)
         )
@@ -1303,63 +1414,74 @@ elif st.session_state.page == "About":
 
     page_header("About ResistScan")
 
-    section_label("03 / PROJECT")
+    st.markdown(
+        '<div class="kicker">03 / PROJECT</div>',
+        unsafe_allow_html=True
+    )
+
     st.title("About the platform")
 
-    render_hero()
+    st.write(
+        "ResistScan is a research prototype that screens "
+        "bacterial genomic FASTA sequences using "
+        "NCBI AMRFinderPlus."
+    )
 
-    st.write("")
-    st.subheader("Platform capabilities")
+    st.subheader("Main features")
 
     c1, c2 = st.columns(2)
 
     with c1:
-        render_html("""
-        <div class="info-card">
+
+        st.markdown("""
+        <div class="card">
             <h3>🧬 Genome screening</h3>
             <p>
-            Upload bacterial genomic sequences in FASTA format
-            and run AMRFinderPlus analysis.
+                Upload bacterial genome sequences
+                in FASTA format.
             </p>
         </div>
-        """)
+        """, unsafe_allow_html=True)
 
     with c2:
-        render_html("""
-        <div class="info-card">
+
+        st.markdown("""
+        <div class="card">
             <h3>🔬 Resistance markers</h3>
             <p>
-            Explore candidate acquired resistance genes and
-            applicable point-mutation findings.
+                Explore candidate acquired resistance genes
+                and applicable point mutations.
             </p>
         </div>
-        """)
+        """, unsafe_allow_html=True)
 
     st.write("")
 
     c3, c4 = st.columns(2)
 
     with c3:
-        render_html("""
-        <div class="info-card">
+
+        st.markdown("""
+        <div class="card">
             <h3>📊 Data exploration</h3>
             <p>
-            Review genome statistics, marker tables and
-            antibiotic class associations.
+                Review genome statistics, marker tables
+                and antibiotic class associations.
             </p>
         </div>
-        """)
+        """, unsafe_allow_html=True)
 
     with c4:
-        render_html("""
-        <div class="info-card">
-            <h3>📄 Report generation</h3>
+
+        st.markdown("""
+        <div class="card">
+            <h3>📄 Research reports</h3>
             <p>
-            Export gene matches, mutation results and
-            complete HTML reports.
+                Export gene matches, mutation results
+                and complete HTML reports.
             </p>
         </div>
-        """)
+        """, unsafe_allow_html=True)
 
     st.divider()
 
@@ -1370,15 +1492,20 @@ elif st.session_state.page == "About":
     - **Application framework:** Streamlit
     - **Data processing:** Python and Pandas
     - **Visualization:** Plotly
+    - **3D visualization:** Three.js
     - **Input format:** FASTA
     """)
 
     st.warning(
-        "ResistScan is a research prototype and is not a clinical "
-        "diagnostic tool. Detection of a genetic marker does not "
-        "establish phenotypic antibiotic resistance or predict "
-        "treatment outcome. Appropriate laboratory validation "
-        "is required."
+        "ResistScan is not a clinical diagnostic tool. "
+        "Detection of a genetic marker does not establish "
+        "phenotypic antibiotic resistance or predict treatment "
+        "outcome. Appropriate laboratory validation is required."
     )
 
     page_footer()
+
+
+# ============================================================
+# END OF APPLICATION
+# ============================================================
