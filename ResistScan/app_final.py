@@ -59,7 +59,7 @@ ORGANISM_OPTIONS = {
 
 
 # ============================================================
-# STREAMLIT THEME
+# THEME
 # ============================================================
 
 st.markdown(
@@ -160,7 +160,7 @@ def page_footer():
 
 
 # ============================================================
-# 3D DNA DOUBLE HELIX
+# INTERACTIVE 3D DNA DOUBLE HELIX
 # ============================================================
 
 def create_dna_helix():
@@ -170,22 +170,15 @@ def create_dna_helix():
     radius = 1.4
     steps = 300
 
-    x_blue = []
-    y_blue = []
-    z_blue = []
+    x_blue, y_blue, z_blue = [], [], []
+    x_pink, y_pink, z_pink = [], [], []
 
-    x_pink = []
-    y_pink = []
-    z_pink = []
-
-    # Generate both helical strands
+    # Generate DNA strands
 
     for i in range(steps + 1):
 
         t = i / steps
-
         angle = 2 * math.pi * turns * t
-
         y = height * (t - 0.5)
 
         x_blue.append(radius * math.cos(angle))
@@ -198,7 +191,7 @@ def create_dna_helix():
 
     fig = go.Figure()
 
-    # First DNA strand
+    # First strand
 
     fig.add_trace(
         go.Scatter3d(
@@ -215,7 +208,7 @@ def create_dna_helix():
         )
     )
 
-    # Second DNA strand
+    # Second strand
 
     fig.add_trace(
         go.Scatter3d(
@@ -234,11 +227,7 @@ def create_dna_helix():
 
     # Base pairs
 
-    rung_x = []
-    rung_y = []
-    rung_z = []
-
-    rung_colors = []
+    rung_x, rung_y, rung_z = [], [], []
 
     rung_count = 45
 
@@ -247,7 +236,6 @@ def create_dna_helix():
         t = i / (rung_count - 1)
 
         angle = 2 * math.pi * turns * t
-
         y = height * (t - 0.5)
 
         x1 = radius * math.cos(angle)
@@ -256,15 +244,9 @@ def create_dna_helix():
         x2 = radius * math.cos(angle + math.pi)
         z2 = radius * math.sin(angle + math.pi)
 
-        # Add line segment
-
         rung_x.extend([x1, x2, None])
         rung_y.extend([y, y, None])
         rung_z.extend([z1, z2, None])
-
-        rung_colors.append(
-            "#A78BFA" if i % 2 == 0 else "#F0ABFC"
-        )
 
     fig.add_trace(
         go.Scatter3d(
@@ -281,7 +263,7 @@ def create_dna_helix():
         )
     )
 
-    # Endpoint particles
+    # Strand particles
 
     fig.add_trace(
         go.Scatter3d(
@@ -313,52 +295,152 @@ def create_dna_helix():
         )
     )
 
+    # Camera rotation frames
+
+    frame_count = 72
+    frames = []
+
+    for i in range(frame_count):
+
+        angle = 2 * math.pi * i / frame_count
+
+        camera_eye = dict(
+            x=1.8 * math.cos(angle),
+            y=0.3,
+            z=1.8 * math.sin(angle)
+        )
+
+        frames.append(
+            go.Frame(
+                name=str(i),
+                layout=go.Layout(
+                    scene=dict(
+                        camera=dict(
+                            eye=camera_eye
+                        )
+                    )
+                )
+            )
+        )
+
+    fig.frames = frames
+
+    # Chart layout
+
     fig.update_layout(
         height=500,
+
         paper_bgcolor="#11111B",
         plot_bgcolor="#11111B",
+
         margin=dict(
             l=0,
             r=0,
             t=10,
-            b=0
+            b=45
         ),
+
         font=dict(
             color="#EDEAFF"
         ),
+
         legend=dict(
             orientation="h",
-            y=0,
+            y=-0.02,
             x=0.1
         ),
+
         scene=dict(
             bgcolor="#11111B",
+
             xaxis=dict(
                 visible=False,
                 range=[-2.5, 2.5]
             ),
+
             yaxis=dict(
                 visible=False,
                 range=[-5.5, 5.5]
             ),
+
             zaxis=dict(
                 visible=False,
                 range=[-2.5, 2.5]
             ),
+
             aspectmode="manual",
+
             aspectratio=dict(
                 x=0.7,
                 y=1.8,
                 z=0.7
             ),
+
             camera=dict(
                 eye=dict(
-                    x=1.6,
+                    x=1.8,
                     y=0.3,
-                    z=1.5
+                    z=0
                 )
             )
-        )
+        ),
+
+        # Animation buttons
+
+        updatemenus=[
+            dict(
+                type="buttons",
+                showactive=False,
+
+                x=0.5,
+                y=-0.15,
+
+                xanchor="center",
+                yanchor="top",
+
+                buttons=[
+
+                    dict(
+                        label="▶ Spin DNA",
+                        method="animate",
+
+                        args=[
+                            None,
+                            {
+                                "frame": {
+                                    "duration": 65,
+                                    "redraw": True
+                                },
+                                "transition": {
+                                    "duration": 0
+                                },
+                                "fromcurrent": True,
+                                "mode": "immediate"
+                            }
+                        ]
+                    ),
+
+                    dict(
+                        label="⏸ Pause",
+                        method="animate",
+
+                        args=[
+                            [None],
+                            {
+                                "frame": {
+                                    "duration": 0,
+                                    "redraw": False
+                                },
+                                "transition": {
+                                    "duration": 0
+                                },
+                                "mode": "immediate"
+                            }
+                        ]
+                    )
+                ]
+            )
+        ]
     )
 
     return fig
@@ -393,8 +475,6 @@ def display_results(report, filename):
     points = report["point_results"]
 
     summary = report["antibiotic_summary"].copy()
-
-    # Normalize summary column names
 
     summary = summary.rename(
         columns={
@@ -631,9 +711,7 @@ if st.session_state.page == "Home":
 
     page_header("Genomic Intelligence Dashboard")
 
-    left, right = st.columns(
-        [1.2, 1]
-    )
+    left, right = st.columns([1.2, 1])
 
     with left:
 
@@ -655,25 +733,15 @@ if st.session_state.page == "Home":
 
         st.write("")
 
-        st.markdown(
-            "**Platform capabilities**"
-        )
+        st.markdown("**Platform capabilities**")
 
-        st.write(
-            "🧬  FASTA genome screening"
-        )
+        st.write("🧬  FASTA genome screening")
 
-        st.write(
-            "🔬  Candidate resistance gene detection"
-        )
+        st.write("🔬  Candidate resistance gene detection")
 
-        st.write(
-            "⚙️  Organism-dependent mutation screening"
-        )
+        st.write("⚙️  Organism-dependent mutation screening")
 
-        st.write(
-            "📊  Results visualization and reports"
-        )
+        st.write("📊  Results visualization and reports")
 
         st.write("")
 
@@ -696,7 +764,7 @@ if st.session_state.page == "Home":
         )
 
         st.caption(
-            "Interactive 3D DNA double helix · Drag to rotate"
+            "Interactive 3D DNA double helix · Drag to rotate or use Spin DNA"
         )
 
     st.divider()
@@ -1029,8 +1097,3 @@ elif st.session_state.page == "About":
     )
 
     page_footer()
-
-
-# ============================================================
-# END OF APPLICATION
-# ============================================================
