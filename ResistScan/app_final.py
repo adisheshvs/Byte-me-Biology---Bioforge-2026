@@ -1,5 +1,6 @@
 
 import tempfile
+import textwrap
 from pathlib import Path
 
 import pandas as pd
@@ -52,23 +53,45 @@ ORGANISM_OPTIONS = {
 
 
 # ============================================================
-# FUTURISTIC LIGHT THEME
+# HTML HELPER
+# Prevents indented HTML from rendering as code blocks.
+# ============================================================
+
+def render_html(content):
+    st.markdown(
+        textwrap.dedent(content).strip(),
+        unsafe_allow_html=True
+    )
+
+
+# ============================================================
+# MIDNIGHT VIOLET DESIGN SYSTEM
 # ============================================================
 
 st.markdown("""
 <style>
 
-/* GLOBAL */
+/* ================= GLOBAL ================= */
 
 .stApp {
     background:
-        radial-gradient(circle at 85% 5%, #e3f8ff 0%, transparent 25%),
-        linear-gradient(135deg, #f8fcff 0%, #eef7ff 55%, #f8fbff 100%);
-    color: #10284b;
+        radial-gradient(
+            circle at 85% 5%,
+            rgba(104, 72, 180, 0.16),
+            transparent 28%
+        ),
+        radial-gradient(
+            circle at 5% 95%,
+            rgba(44, 173, 194, 0.08),
+            transparent 25%
+        ),
+        #11111B;
+
+    color: #F3F0FF;
 }
 
 [data-testid="stHeader"] {
-    background: rgba(248,252,255,0.92);
+    background: rgba(17, 17, 27, 0.95);
 }
 
 [data-testid="stMain"] {
@@ -76,31 +99,36 @@ st.markdown("""
 }
 
 .block-container {
+    max-width: 1500px;
     padding-top: 2rem;
     padding-bottom: 3rem;
-    max-width: 1500px;
 }
 
-/* TYPOGRAPHY */
+/* ================= TYPOGRAPHY ================= */
 
 h1, h2, h3, h4 {
-    color: #10284b !important;
+    color: #F3F0FF !important;
     font-weight: 750 !important;
 }
 
-p, label, .stMarkdown {
-    color: #405b7d;
+p, label {
+    color: #B9B4D0;
 }
 
 [data-testid="stCaptionContainer"] {
-    color: #64809f;
+    color: #9691AF;
 }
 
-/* SIDEBAR */
+/* ================= SIDEBAR ================= */
 
 [data-testid="stSidebar"] {
-    background: linear-gradient(180deg, #ffffff 0%, #f0f8ff 100%);
-    border-right: 1px solid #d8e9f7;
+    background: linear-gradient(
+        180deg,
+        #191827 0%,
+        #151522 100%
+    );
+
+    border-right: 1px solid #302C47;
 }
 
 [data-testid="stSidebar"] > div:first-child {
@@ -108,149 +136,180 @@ p, label, .stMarkdown {
 }
 
 [data-testid="stSidebar"] * {
-    color: #17365f;
+    color: #EDEAFF;
 }
 
 [data-testid="stSidebar"] hr {
-    border-color: #d5e6f5;
+    border-color: #37334F;
 }
 
-/* BRAND */
+/* ================= BRAND ================= */
 
 .brand-logo {
-    font-size: 30px;
+    font-size: 29px;
     font-weight: 900;
     letter-spacing: -1.5px;
-    color: #10284b;
+    color: #F3F0FF;
 }
 
 .brand-logo span {
-    color: #05a9b5;
+    color: #A78BFA;
 }
 
 .brand-subtitle {
-    font-size: 11px;
-    color: #6c86a5;
+    font-size: 10px;
+    color: #9691AF;
     letter-spacing: 2px;
     font-weight: 700;
-    margin-top: -5px;
+    margin-top: 3px;
 }
 
-/* PAGE HEADER */
+/* ================= TOPBAR ================= */
 
 .topbar {
     display: flex;
     justify-content: space-between;
     align-items: center;
+    gap: 12px;
     padding: 4px 4px 20px 4px;
-    border-bottom: 1px solid #dceaf6;
-    margin-bottom: 20px;
+    border-bottom: 1px solid #302C47;
+    margin-bottom: 24px;
 }
 
 .topbar-title {
-    font-size: 23px;
+    font-size: 22px;
     font-weight: 800;
-    color: #10284b;
+    color: #F3F0FF;
 }
 
 .prototype-tag {
-    padding: 8px 15px;
-    border: 1px solid #8ad9df;
+    padding: 8px 14px;
+    border: 1px solid #6954A0;
     border-radius: 30px;
-    color: #087d91;
-    font-size: 12px;
-    font-weight: 700;
-    background: #f0ffff;
+    color: #C4B5FD;
+    font-size: 11px;
+    font-weight: 750;
+    background: rgba(124, 92, 210, 0.12);
 }
 
-/* HERO */
+/* ================= HERO ================= */
 
 .hero {
     position: relative;
     overflow: hidden;
     padding: 42px;
-    border-radius: 24px;
-    border: 1px solid #cce9f8;
+    border-radius: 23px;
+    border: 1px solid #514477;
+
     background:
-        radial-gradient(circle at 85% 45%, #a8edfa 0%, transparent 30%),
-        linear-gradient(115deg, #ffffff 0%, #e9f7ff 55%, #c9f2f7 100%);
-    box-shadow: 0 12px 35px rgba(40, 112, 165, 0.09);
-    min-height: 270px;
+        radial-gradient(
+            circle at 85% 45%,
+            rgba(125, 92, 220, 0.30),
+            transparent 35%
+        ),
+        linear-gradient(
+            115deg,
+            #211D36 0%,
+            #1B1B31 55%,
+            #172C3E 100%
+        );
+
+    box-shadow:
+        0 15px 45px rgba(0, 0, 0, 0.22),
+        inset 0 1px 0 rgba(255,255,255,0.04);
+
+    min-height: 285px;
 }
 
 .hero::after {
-    content: "🧬";
+    content: "DNA";
     position: absolute;
     right: 7%;
-    top: 12%;
-    font-size: 145px;
-    opacity: 0.13;
-    transform: rotate(-18deg);
+    top: 20%;
+    font-size: 95px;
+    font-weight: 900;
+    letter-spacing: 8px;
+    color: rgba(167, 139, 250, 0.08);
+    transform: rotate(-12deg);
+    pointer-events: none;
 }
 
 .hero-kicker {
-    color: #0798aa;
+    color: #67DCEB;
     font-size: 11px;
     letter-spacing: 3px;
     font-weight: 800;
-    margin-bottom: 15px;
+    margin-bottom: 16px;
 }
 
 .hero h1 {
-    font-size: clamp(40px, 5vw, 65px) !important;
+    font-size: clamp(42px, 5vw, 68px) !important;
     line-height: 1.05;
     margin: 0;
     letter-spacing: -2px;
 }
 
 .hero h1 span {
-    color: #08a9a6;
+    color: #A78BFA;
 }
 
 .hero-description {
-    max-width: 540px;
+    max-width: 590px;
     font-size: 16px;
     line-height: 1.7;
-    color: #405d80;
-    margin-top: 15px;
+    color: #C4C0D8;
+    margin-top: 16px;
 }
 
 .hero-pills {
     display: flex;
     flex-wrap: wrap;
     gap: 10px;
-    margin-top: 23px;
+    margin-top: 24px;
 }
 
 .hero-pill {
-    padding: 9px 15px;
+    padding: 9px 14px;
     border-radius: 30px;
-    background: rgba(255,255,255,0.8);
-    border: 1px solid #d5edf5;
-    color: #17627c;
+    background: rgba(167, 139, 250, 0.10);
+    border: 1px solid rgba(167, 139, 250, 0.35);
+    color: #D9D0FF;
     font-size: 12px;
     font-weight: 700;
 }
 
-/* SECTION LABELS */
+/* ================= SECTION LABELS ================= */
 
 .section-kicker {
-    color: #079cab;
+    color: #67DCEB;
     letter-spacing: 2.5px;
-    font-size: 11px;
+    font-size: 10px;
     font-weight: 800;
-    margin-bottom: 5px;
+    margin-bottom: 6px;
 }
 
-/* FEATURE CARDS */
+/* ================= FEATURE CARDS ================= */
 
 .feature-card {
-    background: rgba(255,255,255,0.92);
-    border: 1px solid #d6e9f8;
-    border-radius: 18px;
-    padding: 23px;
-    min-height: 165px;
-    box-shadow: 0 7px 22px rgba(35, 95, 145, 0.06);
+    background: linear-gradient(
+        145deg,
+        #211F32,
+        #1B1A2A
+    );
+
+    border: 1px solid #39334F;
+    border-radius: 17px;
+    padding: 22px;
+    min-height: 175px;
+
+    box-shadow: 0 8px 25px rgba(0,0,0,0.12);
+
+    transition: 0.2s ease;
+}
+
+.feature-card:hover {
+    border-color: #8B70D5;
+    transform: translateY(-3px);
 }
 
 .feature-icon {
@@ -259,142 +318,176 @@ p, label, .stMarkdown {
 }
 
 .feature-title {
-    color: #10284b;
+    color: #F3F0FF;
     font-weight: 800;
     font-size: 17px;
     margin-bottom: 8px;
 }
 
 .feature-text {
-    color: #5c7695;
+    color: #AAA5C4;
     font-size: 13px;
     line-height: 1.6;
 }
 
-/* INFORMATION CARDS */
+/* ================= INFO CARDS ================= */
 
 .info-card {
-    background: #ffffff;
-    border: 1px solid #dceaf6;
-    border-radius: 17px;
+    background: #1D1C2D;
+    border: 1px solid #37324D;
+    border-radius: 16px;
     padding: 22px;
-    box-shadow: 0 6px 20px rgba(35, 95, 145, 0.05);
+    box-shadow: 0 7px 22px rgba(0,0,0,0.10);
 }
 
-/* METRICS */
+.info-card h3 {
+    color: #C4B5FD !important;
+}
+
+.info-card p {
+    color: #B9B4D0;
+}
+
+/* ================= METRICS ================= */
 
 [data-testid="stMetric"] {
-    background: linear-gradient(145deg, #ffffff, #edf8ff);
-    border: 1px solid #d7eaf8;
-    border-radius: 16px;
-    padding: 18px;
-    box-shadow: 0 5px 18px rgba(35, 95, 145, 0.05);
+    background: linear-gradient(
+        145deg,
+        #252139,
+        #1C1B2D
+    );
+
+    border: 1px solid #494064;
+    border-radius: 15px;
+    padding: 17px;
+    box-shadow: 0 6px 20px rgba(0,0,0,0.12);
 }
 
 [data-testid="stMetricLabel"] {
-    color: #577392 !important;
+    color: #B9B4D0 !important;
     font-weight: 650;
 }
 
 [data-testid="stMetricValue"] {
-    color: #10284b !important;
-    font-weight: 800;
+    color: #F3F0FF !important;
+    font-weight: 850;
 }
 
-/* BUTTONS */
+/* ================= BUTTONS ================= */
 
 div.stButton > button {
-    background: linear-gradient(100deg, #069eae, #08b8ae);
+    background: linear-gradient(
+        100deg,
+        #7654D5,
+        #9B7CFF
+    );
+
     color: white;
-    border: 1px solid #08aeb5;
-    border-radius: 11px;
+    border: 1px solid #A78BFA;
+    border-radius: 10px;
     min-height: 44px;
     font-weight: 750;
     transition: 0.2s ease;
 }
 
 div.stButton > button:hover {
-    background: linear-gradient(100deg, #087d99, #079c9c);
+    background: linear-gradient(
+        100deg,
+        #6240BB,
+        #8061E5
+    );
+
     color: white;
-    border-color: #087d99;
-    box-shadow: 0 5px 16px rgba(8, 165, 180, 0.2);
+    border-color: #C4B5FD;
+    box-shadow: 0 5px 20px rgba(139, 108, 235, 0.25);
 }
 
 div.stDownloadButton > button {
-    background: #ffffff;
-    color: #087f93;
-    border: 1px solid #a6dce7;
+    background: #242139;
+    color: #C4B5FD;
+    border: 1px solid #68539D;
     border-radius: 10px;
     min-height: 42px;
     font-weight: 700;
 }
 
 div.stDownloadButton > button:hover {
-    background: #e9fbff;
-    color: #087f93;
-    border-color: #0ba8b5;
+    background: #30294A;
+    color: white;
+    border-color: #A78BFA;
 }
 
-/* INPUTS */
+/* ================= INPUTS ================= */
 
 [data-testid="stFileUploader"] {
-    background: #ffffff;
-    border: 2px dashed #9bd6e6;
-    border-radius: 17px;
+    background: #1D1C2D;
+    border: 2px dashed #7662A9;
+    border-radius: 16px;
     padding: 15px;
 }
 
+[data-testid="stFileUploader"] * {
+    color: #EDEAFF;
+}
+
 [data-testid="stSelectbox"] > div > div {
-    background: #ffffff;
+    background: #242139;
     border-radius: 10px;
+}
+
+[data-baseweb="select"] > div {
+    background: #242139;
+    border-color: #554A76;
+    color: #F3F0FF;
+}
+
+[data-baseweb="popover"] {
+    background: #242139;
 }
 
 .stTextInput input {
-    background: white;
+    background: #242139;
+    color: #F3F0FF;
     border-radius: 10px;
 }
 
-/* TABLES */
+/* ================= TABLES ================= */
 
 [data-testid="stDataFrame"] {
-    background: white;
-    border: 1px solid #d9eaf6;
+    background: #1D1C2D;
+    border: 1px solid #39334F;
     border-radius: 12px;
     overflow: hidden;
 }
 
-/* STATUS */
+/* ================= STATUS ================= */
 
 .status-card {
-    background: #e9fbf8;
-    border: 1px solid #bcebe1;
-    border-radius: 12px;
+    background: rgba(35, 160, 130, 0.12);
+    border: 1px solid rgba(65, 205, 165, 0.35);
+    border-radius: 11px;
     padding: 12px;
-    color: #087c6e;
+    color: #72E0B8;
     font-size: 13px;
     font-weight: 750;
 }
 
 .status-dot {
-    color: #0dbb81;
+    color: #53D6A5;
     font-size: 15px;
 }
 
-/* UPLOAD PANEL */
-
-.upload-panel {
-    background: #ffffff;
-    border: 1px solid #d6e9f8;
-    border-radius: 18px;
-    padding: 22px;
-}
-
-/* REPORT EXPLANATION */
+/* ================= REPORT EXPLANATION ================= */
 
 .explain-panel {
-    background: linear-gradient(120deg, #ffffff, #eafaff);
-    border: 1px solid #ccecf1;
-    border-left: 5px solid #0ba8b5;
+    background: linear-gradient(
+        120deg,
+        #252139,
+        #20273A
+    );
+
+    border: 1px solid #61528C;
+    border-left: 5px solid #9B7CFF;
     border-radius: 14px;
     padding: 20px 23px;
     margin-bottom: 20px;
@@ -402,41 +495,57 @@ div.stDownloadButton > button:hover {
 
 .explain-panel h3 {
     margin-top: 0;
-    color: #087f93 !important;
+    color: #C4B5FD !important;
 }
 
-/* FOOTER */
-
-.footer {
-    border-top: 1px solid #d7e8f5;
-    padding: 24px 5px;
-    margin-top: 40px;
-    text-align: center;
-    color: #7690aa;
-    font-size: 12px;
+.explain-panel li {
+    color: #C5C0D8;
+    margin-bottom: 7px;
 }
 
-/* PROGRESS */
+/* ================= PROGRESS ================= */
 
 .stProgress > div > div > div > div {
-    background: linear-gradient(90deg, #08a9c0, #12c7ad);
+    background: linear-gradient(
+        90deg,
+        #8B5CF6,
+        #45D9E8
+    );
 }
 
-/* ALERTS */
+/* ================= ALERTS ================= */
 
 [data-testid="stAlert"] {
     border-radius: 12px;
 }
 
-/* MOBILE */
+/* ================= FOOTER ================= */
+
+.footer {
+    border-top: 1px solid #37324D;
+    padding: 24px 5px;
+    margin-top: 40px;
+    text-align: center;
+    color: #9691AF;
+    font-size: 12px;
+}
+
+/* ================= DIVIDERS ================= */
+
+hr {
+    border-color: #37324D;
+}
+
+/* ================= MOBILE ================= */
 
 @media (max-width: 768px) {
+
     .hero {
         padding: 25px;
     }
 
     .hero h1 {
-        font-size: 40px !important;
+        font-size: 42px !important;
     }
 
     .topbar-title {
@@ -444,7 +553,7 @@ div.stDownloadButton > button:hover {
     }
 
     .hero::after {
-        font-size: 80px;
+        font-size: 55px;
     }
 }
 
@@ -453,33 +562,46 @@ div.stDownloadButton > button:hover {
 
 
 # ============================================================
-# COMMON COMPONENTS
+# COMMON UI COMPONENTS
 # ============================================================
 
 def page_header(title):
 
-    st.markdown(f"""
+    render_html(f"""
     <div class="topbar">
         <div class="topbar-title">{title}</div>
         <div class="prototype-tag">⚗ RESEARCH PROTOTYPE</div>
     </div>
-    """, unsafe_allow_html=True)
+    """)
 
 
 def section_label(text):
 
-    st.markdown(
-        f'<div class="section-kicker">{text}</div>',
-        unsafe_allow_html=True
-    )
+    render_html(f"""
+    <div class="section-kicker">{text}</div>
+    """)
+
+
+def page_footer():
+
+    render_html("""
+    <div class="footer">
+        <b>RESISTSCAN</b> &nbsp;·&nbsp;
+        NCBI AMRFinderPlus &nbsp;·&nbsp;
+        Genomic Intelligence Platform
+        <br><br>
+        Research prototype only. Not intended for clinical diagnosis.
+    </div>
+    """)
 
 
 def safe_display_dataframe(dataframe):
 
     df = dataframe.copy()
 
-    columns = []
+    # Make all column names strings and unique.
     seen = {}
+    columns = []
 
     for column in df.columns:
 
@@ -495,6 +617,7 @@ def safe_display_dataframe(dataframe):
 
     df.columns = columns
 
+    # Convert each value to a string for safe display.
     safe_data = {}
 
     for column in df.columns:
@@ -510,7 +633,11 @@ def safe_display_dataframe(dataframe):
             try:
                 missing = pd.isna(value)
 
-                if isinstance(missing, bool) and missing:
+                if missing is True:
+                    values.append("")
+                    continue
+
+                if getattr(missing, "ndim", 0) == 0 and bool(missing):
                     values.append("")
                     continue
 
@@ -524,31 +651,18 @@ def safe_display_dataframe(dataframe):
     return pd.DataFrame(safe_data, dtype="object")
 
 
-def page_footer():
-
-    st.markdown("""
-    <div class="footer">
-        <b>RESISTSCAN</b> &nbsp;·&nbsp;
-        NCBI AMRFinderPlus &nbsp;·&nbsp;
-        Genomic Intelligence Platform
-        <br><br>
-        Research prototype only. Not intended for clinical diagnosis.
-    </div>
-    """, unsafe_allow_html=True)
-
-
 # ============================================================
 # SIDEBAR
 # ============================================================
 
 with st.sidebar:
 
-    st.markdown("""
+    render_html("""
     <div style="padding:8px 4px 20px 4px">
         <div class="brand-logo">🧬 RESIST<span>SCAN</span></div>
         <div class="brand-subtitle">GENOMIC ANALYSIS PLATFORM</div>
     </div>
-    """, unsafe_allow_html=True)
+    """)
 
     st.divider()
 
@@ -575,12 +689,12 @@ with st.sidebar:
 
     st.markdown("### ENGINE STATUS")
 
-    st.markdown("""
+    render_html("""
     <div class="status-card">
         <span class="status-dot">●</span>
         &nbsp; Interface Ready
     </div>
-    """, unsafe_allow_html=True)
+    """)
 
     if st.session_state.report is not None:
         st.success("Analysis available")
@@ -591,7 +705,6 @@ with st.sidebar:
 
     st.caption("ENGINE")
     st.markdown("**NCBI AMRFinderPlus**")
-
     st.caption("Research prototype — not for clinical use.")
 
 
@@ -603,9 +716,7 @@ if st.session_state.page == "Home":
 
     page_header("Genomic Intelligence Dashboard")
 
-    # HERO SECTION
-
-    st.markdown("""
+    render_html("""
     <div class="hero">
 
         <div class="hero-kicker">
@@ -627,11 +738,9 @@ if st.session_state.page == "Home":
         </div>
 
     </div>
-    """, unsafe_allow_html=True)
+    """)
 
     st.write("")
-
-    # FEATURE CARDS
 
     section_label("PLATFORM CAPABILITIES")
     st.subheader("Your genomic analysis workspace")
@@ -639,7 +748,7 @@ if st.session_state.page == "Home":
     c1, c2, c3 = st.columns(3)
 
     with c1:
-        st.markdown("""
+        render_html("""
         <div class="feature-card">
             <div class="feature-icon">🧬</div>
             <div class="feature-title">Genome Screening</div>
@@ -648,10 +757,10 @@ if st.session_state.page == "Home":
                 in FASTA format for analysis.
             </div>
         </div>
-        """, unsafe_allow_html=True)
+        """)
 
     with c2:
-        st.markdown("""
+        render_html("""
         <div class="feature-card">
             <div class="feature-icon">🔬</div>
             <div class="feature-title">Candidate AMR Markers</div>
@@ -660,10 +769,10 @@ if st.session_state.page == "Home":
                 and applicable point-mutation markers.
             </div>
         </div>
-        """, unsafe_allow_html=True)
+        """)
 
     with c3:
-        st.markdown("""
+        render_html("""
         <div class="feature-card">
             <div class="feature-icon">📄</div>
             <div class="feature-title">Research Reports</div>
@@ -672,11 +781,9 @@ if st.session_state.page == "Home":
                 structured analysis reports.
             </div>
         </div>
-        """, unsafe_allow_html=True)
+        """)
 
     st.write("")
-
-    # WORKFLOW
 
     section_label("ANALYSIS WORKFLOW")
     st.subheader("From genome to insights")
@@ -684,32 +791,32 @@ if st.session_state.page == "Home":
     w1, w2, w3 = st.columns(3)
 
     with w1:
-        st.markdown("""
+        render_html("""
         <div class="info-card">
             <h3>01 · Upload</h3>
             <p>Choose your bacterial FASTA genome file.</p>
         </div>
-        """, unsafe_allow_html=True)
+        """)
 
     with w2:
-        st.markdown("""
+        render_html("""
         <div class="info-card">
             <h3>02 · Analyze</h3>
             <p>Screen the genome using NCBI AMRFinderPlus.</p>
         </div>
-        """, unsafe_allow_html=True)
+        """)
 
     with w3:
-        st.markdown("""
+        render_html("""
         <div class="info-card">
             <h3>03 · Explore</h3>
             <p>Review candidate markers and download reports.</p>
         </div>
-        """, unsafe_allow_html=True)
+        """)
 
     st.write("")
 
-    st.markdown("""
+    render_html("""
     <div class="explain-panel">
         <h3>Research-focused genomic screening</h3>
         ResistScan is designed to make antimicrobial resistance
@@ -717,7 +824,7 @@ if st.session_state.page == "Home":
         Its findings are genetic evidence and must not be treated
         as clinical antibiotic susceptibility results.
     </div>
-    """, unsafe_allow_html=True)
+    """)
 
     st.button(
         "Start Genome Analysis →",
@@ -746,7 +853,7 @@ elif st.session_state.page == "Analysis":
         "genomic FASTA sequence."
     )
 
-    st.markdown("""
+    render_html("""
     <div class="info-card">
         <h3>🧬 Genome screening</h3>
         <p>
@@ -754,11 +861,9 @@ elif st.session_state.page == "Analysis":
         resistance genes and applicable point mutations.
         </p>
     </div>
-    """, unsafe_allow_html=True)
+    """)
 
     st.write("")
-
-    # ORGANISM SELECTION
 
     st.subheader("01. Select organism")
 
@@ -793,8 +898,6 @@ elif st.session_state.page == "Analysis":
         st.success(f"Selected organism: {selected_organism}")
 
     st.divider()
-
-    # FASTA UPLOAD
 
     st.subheader("02. Upload genome FASTA")
 
@@ -919,7 +1022,7 @@ elif st.session_state.page == "Results":
 
         # REPORT EXPLANATION
 
-        st.markdown("""
+        render_html("""
         <div class="explain-panel">
 
             <h3>📖 Understanding Your Report</h3>
@@ -948,7 +1051,7 @@ elif st.session_state.page == "Results":
             testing is required for clinical decisions.
 
         </div>
-        """, unsafe_allow_html=True)
+        """)
 
         # GENOME METRICS
 
@@ -1034,16 +1137,37 @@ elif st.session_state.page == "Results":
                     x="Antibiotic class",
                     y="Marker count",
                     color="Highest confidence",
-                    template="plotly_white",
-                    title="Candidate marker distribution"
+                    template="plotly_dark",
+                    title="Candidate marker distribution",
+                    color_discrete_sequence=[
+                        "#A78BFA",
+                        "#45D9E8",
+                        "#7C6FEA"
+                    ]
                 )
 
                 fig.update_layout(
-                    paper_bgcolor="rgba(255,255,255,0)",
-                    plot_bgcolor="rgba(255,255,255,0)",
-                    font_color="#17365f",
-                    title_font_color="#10284b",
-                    margin=dict(l=15, r=15, t=55, b=15)
+                    paper_bgcolor="#1D1C2D",
+                    plot_bgcolor="#1D1C2D",
+                    font_color="#EDEAFF",
+                    title_font_color="#C4B5FD",
+                    margin=dict(
+                        l=15,
+                        r=15,
+                        t=55,
+                        b=15
+                    ),
+                    xaxis=dict(
+                        gridcolor="#39334F",
+                        zerolinecolor="#39334F"
+                    ),
+                    yaxis=dict(
+                        gridcolor="#39334F",
+                        zerolinecolor="#39334F"
+                    ),
+                    legend=dict(
+                        bgcolor="#1D1C2D"
+                    )
                 )
 
                 st.plotly_chart(
@@ -1143,7 +1267,7 @@ elif st.session_state.page == "Results":
 
     else:
 
-        st.markdown("""
+        render_html("""
         <div class="info-card">
             <h3>No analysis loaded</h3>
             <p>
@@ -1151,7 +1275,7 @@ elif st.session_state.page == "Results":
             before viewing the results.
             </p>
         </div>
-        """, unsafe_allow_html=True)
+        """)
 
         st.write("")
 
@@ -1176,7 +1300,7 @@ elif st.session_state.page == "About":
     section_label("03 / PROJECT")
     st.title("About the platform")
 
-    st.markdown("""
+    render_html("""
     <div class="hero">
 
         <div class="hero-kicker">
@@ -1192,7 +1316,7 @@ elif st.session_state.page == "About":
         </div>
 
     </div>
-    """, unsafe_allow_html=True)
+    """)
 
     st.write("")
 
@@ -1201,7 +1325,7 @@ elif st.session_state.page == "About":
     c1, c2 = st.columns(2)
 
     with c1:
-        st.markdown("""
+        render_html("""
         <div class="info-card">
             <h3>🧬 Genome screening</h3>
             <p>
@@ -1209,10 +1333,10 @@ elif st.session_state.page == "About":
             and run AMRFinderPlus analysis.
             </p>
         </div>
-        """, unsafe_allow_html=True)
+        """)
 
     with c2:
-        st.markdown("""
+        render_html("""
         <div class="info-card">
             <h3>🔬 Resistance markers</h3>
             <p>
@@ -1220,14 +1344,14 @@ elif st.session_state.page == "About":
             applicable point-mutation findings.
             </p>
         </div>
-        """, unsafe_allow_html=True)
+        """)
 
     st.write("")
 
     c3, c4 = st.columns(2)
 
     with c3:
-        st.markdown("""
+        render_html("""
         <div class="info-card">
             <h3>📊 Data exploration</h3>
             <p>
@@ -1235,10 +1359,10 @@ elif st.session_state.page == "About":
             antibiotic class associations.
             </p>
         </div>
-        """, unsafe_allow_html=True)
+        """)
 
     with c4:
-        st.markdown("""
+        render_html("""
         <div class="info-card">
             <h3>📄 Report generation</h3>
             <p>
@@ -1246,7 +1370,7 @@ elif st.session_state.page == "About":
             complete HTML reports.
             </p>
         </div>
-        """, unsafe_allow_html=True)
+        """)
 
     st.divider()
 
@@ -1265,7 +1389,7 @@ elif st.session_state.page == "About":
         "diagnostic tool. Detection of a genetic marker does not "
         "establish phenotypic antibiotic resistance or predict "
         "treatment outcome. Appropriate laboratory validation "
-        "is required before clinical interpretation."
+        "is required."
     )
 
     page_footer()
