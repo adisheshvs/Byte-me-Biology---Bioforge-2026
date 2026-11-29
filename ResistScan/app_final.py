@@ -1,3 +1,5 @@
+
+import pandas as pd
 import tempfile
 from pathlib import Path
 
@@ -154,6 +156,38 @@ hr {
 
 
 # ============================================================
+# HELPER: SAFE DATAFRAME DISPLAY
+# ============================================================
+
+def safe_display_dataframe(dataframe):
+    """
+    Create a display-only copy with string values.
+    This avoids mixed-type Arrow conversion errors in Streamlit.
+    Original data remains unchanged for CSV downloads.
+    """
+
+    display_df = dataframe.copy()
+
+    for column in display_df.columns:
+
+        def convert_value(value):
+            if value is None:
+                return ""
+
+            try:
+                if pd.isna(value):
+                    return ""
+            except (TypeError, ValueError):
+                pass
+
+            return str(value)
+
+        display_df[column] = display_df[column].map(convert_value)
+
+    return display_df
+
+
+# ============================================================
 # DNA ANIMATION
 # ============================================================
 
@@ -223,12 +257,13 @@ def display_results(report, filename):
     ]
 
     for col, (label, value) in zip(cols, metrics):
-        col.metric(label, f"{value:,}")
+        col.metric(label, f"{int(value):,}")
 
-    genes = report["gene_results"]
-    points = report["point_results"]
+    genes = report["gene_results"].copy()
+    points = report["point_results"].copy()
     summary = report["antibiotic_summary"].copy()
 
+    # Normalize summary column names.
     summary = summary.rename(columns={
         "antibiotic_class": "Antibiotic class",
         "class": "Antibiotic class",
@@ -243,20 +278,32 @@ def display_results(report, filename):
 
     if not summary.empty:
 
+        # Use a display-only copy to avoid Arrow conversion errors.
+        summary_display = safe_display_dataframe(summary)
+
         st.dataframe(
-            summary,
+            summary_display,
             use_container_width=True,
             hide_index=True
         )
 
-        if {
+        required_columns = {
             "Antibiotic class",
             "Marker count",
             "Highest confidence"
-        }.issubset(summary.columns):
+        }
+
+        if required_columns.issubset(summary.columns):
+
+            chart_data = summary.copy()
+
+            chart_data["Marker count"] = pd.to_numeric(
+                chart_data["Marker count"],
+                errors="coerce"
+            ).fillna(0)
 
             fig = px.bar(
-                summary,
+                chart_data,
                 x="Antibiotic class",
                 y="Marker count",
                 color="Highest confidence",
@@ -277,13 +324,19 @@ def display_results(report, filename):
     else:
         st.info("No antibiotic classes were flagged.")
 
+    # --------------------------------------------------------
+    # ACQUIRED RESISTANCE GENES
+    # --------------------------------------------------------
+
     st.divider()
     st.subheader("Candidate resistance gene markers")
 
     if not genes.empty:
 
+        genes_display = safe_display_dataframe(genes)
+
         st.dataframe(
-            genes,
+            genes_display,
             use_container_width=True,
             hide_index=True
         )
@@ -298,13 +351,19 @@ def display_results(report, filename):
     else:
         st.info("No reportable acquired gene markers found.")
 
+    # --------------------------------------------------------
+    # POINT MUTATIONS
+    # --------------------------------------------------------
+
     st.divider()
     st.subheader("Point-mutation resistance loci")
 
     if not points.empty:
 
+        points_display = safe_display_dataframe(points)
+
         st.dataframe(
-            points,
+            points_display,
             use_container_width=True,
             hide_index=True
         )
@@ -319,6 +378,10 @@ def display_results(report, filename):
     else:
         st.info("No reportable point-mutation loci found.")
 
+    # --------------------------------------------------------
+    # FULL REPORT
+    # --------------------------------------------------------
+
     st.divider()
     st.subheader("Download full report")
 
@@ -331,8 +394,12 @@ def display_results(report, filename):
         "text/html"
     )
 
+    # --------------------------------------------------------
+    # DIAGNOSTICS
+    # --------------------------------------------------------
+
     with st.expander("Technical diagnostics"):
-        st.json(report["diagnostics"])
+        st.json(report.get("diagnostics", {}))
 
     if report.get("warnings"):
         with st.expander("Important interpretation notes"):
@@ -493,17 +560,19 @@ elif st.session_state.page == "Analysis":
 
     st.write("Select the organism and upload its genome FASTA file.")
 
+    organism_names = list(ORGANISM_OPTIONS.keys())
+
     selected_organism = st.selectbox(
         "Select organism",
-        options=list(ORGANISM_OPTIONS.keys()),
-        index=list(ORGANISM_OPTIONS.keys()).index(
+        options=organism_names,
+        index=organism_names.index(
             st.session_state.selected_organism
         ),
         key="organism_selector",
         help=(
             "Choose the organism that matches your uploaded genome. "
-            "Selecting an incorrect organism can affect organism-specific "
-            "AMRFinderPlus screening."
+            "Selecting an incorrect organism can affect "
+            "organism-specific AMRFinderPlus screening."
         )
     )
 
