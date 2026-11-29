@@ -52,6 +52,60 @@ ORGANISM_OPTIONS = {
 
 
 # ============================================================
+# SAFE DATAFRAME CONVERSION
+# ============================================================
+
+def safe_display_dataframe(dataframe):
+
+    df = dataframe.copy()
+
+    # Convert all column names to strings.
+    original_columns = [str(column) for column in df.columns]
+
+    # Make duplicate column names unique.
+    seen = {}
+    unique_columns = []
+
+    for name in original_columns:
+        if name in seen:
+            seen[name] += 1
+            unique_columns.append(f"{name}_{seen[name]}")
+        else:
+            seen[name] = 0
+            unique_columns.append(name)
+
+    df.columns = unique_columns
+
+    # Convert every cell to a safe string value.
+    safe_data = {}
+
+    for column in df.columns:
+        values = []
+
+        for value in df[column]:
+
+            if value is None:
+                values.append("")
+                continue
+
+            try:
+                missing = pd.isna(value)
+
+                if isinstance(missing, bool) and missing:
+                    values.append("")
+                    continue
+
+            except (TypeError, ValueError):
+                pass
+
+            values.append(str(value))
+
+        safe_data[column] = values
+
+    return pd.DataFrame(safe_data, dtype="object")
+
+
+# ============================================================
 # DESIGN
 # ============================================================
 
@@ -156,38 +210,6 @@ hr {
 
 
 # ============================================================
-# HELPER: SAFE DATAFRAME DISPLAY
-# ============================================================
-
-def safe_display_dataframe(dataframe):
-    """
-    Create a display-only copy with string values.
-    This avoids mixed-type Arrow conversion errors in Streamlit.
-    Original data remains unchanged for CSV downloads.
-    """
-
-    display_df = dataframe.copy()
-
-    for column in display_df.columns:
-
-        def convert_value(value):
-            if value is None:
-                return ""
-
-            try:
-                if pd.isna(value):
-                    return ""
-            except (TypeError, ValueError):
-                pass
-
-            return str(value)
-
-        display_df[column] = display_df[column].map(convert_value)
-
-    return display_df
-
-
-# ============================================================
 # DNA ANIMATION
 # ============================================================
 
@@ -263,22 +285,25 @@ def display_results(report, filename):
     points = report["point_results"].copy()
     summary = report["antibiotic_summary"].copy()
 
-    # Normalize summary column names.
-    summary = summary.rename(columns={
+    # Normalize names without creating duplicate aliases.
+    rename_map = {
         "antibiotic_class": "Antibiotic class",
-        "class": "Antibiotic class",
         "subclass": "Subclass",
         "supporting_markers": "Supporting markers",
         "highest_confidence": "Highest confidence",
         "marker_count": "Marker count"
-    })
+    }
+
+    summary = summary.rename(columns=rename_map)
+
+    # Remove duplicate columns after renaming.
+    summary = summary.loc[:, ~summary.columns.duplicated()].copy()
 
     st.divider()
     st.subheader("Antibiotic classes potentially affected")
 
     if not summary.empty:
 
-        # Use a display-only copy to avoid Arrow conversion errors.
         summary_display = safe_display_dataframe(summary)
 
         st.dataframe(
@@ -301,6 +326,14 @@ def display_results(report, filename):
                 chart_data["Marker count"],
                 errors="coerce"
             ).fillna(0)
+
+            chart_data["Antibiotic class"] = (
+                chart_data["Antibiotic class"].astype(str)
+            )
+
+            chart_data["Highest confidence"] = (
+                chart_data["Highest confidence"].astype(str)
+            )
 
             fig = px.bar(
                 chart_data,
@@ -561,6 +594,9 @@ elif st.session_state.page == "Analysis":
     st.write("Select the organism and upload its genome FASTA file.")
 
     organism_names = list(ORGANISM_OPTIONS.keys())
+
+    if st.session_state.selected_organism not in organism_names:
+        st.session_state.selected_organism = "Not specified"
 
     selected_organism = st.selectbox(
         "Select organism",
