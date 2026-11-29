@@ -1,10 +1,11 @@
 
-import json
+import math
 import tempfile
 from pathlib import Path
 
-import pandas as pd
 import streamlit as st
+import pandas as pd
+import plotly.graph_objects as go
 import plotly.express as px
 
 from amr_engine import analyze_fasta
@@ -12,7 +13,7 @@ from report_utils import build_html_report
 
 
 # ============================================================
-# PAGE SETUP
+# PAGE CONFIGURATION
 # ============================================================
 
 st.set_page_config(
@@ -21,6 +22,11 @@ st.set_page_config(
     layout="wide",
     initial_sidebar_state="expanded"
 )
+
+
+# ============================================================
+# SESSION STATE
+# ============================================================
 
 if "page" not in st.session_state:
     st.session_state.page = "Home"
@@ -31,267 +37,417 @@ if "report" not in st.session_state:
 if "filename" not in st.session_state:
     st.session_state.filename = None
 
+if "selected_organism" not in st.session_state:
+    st.session_state.selected_organism = "Not specified"
+
 
 def navigate(page):
     st.session_state.page = page
 
 
 # ============================================================
-# DESIGN — ORIGINAL NAVY AND TEAL THEME
+# ORGANISM OPTIONS
 # ============================================================
 
-st.markdown("""
-<style>
-.stApp {
-    background: #071426;
-    color: #F4F0E6;
+ORGANISM_OPTIONS = {
+    "Not specified": None,
+    "Escherichia coli": "Escherichia",
+    "Salmonella enterica": "Salmonella",
+    "Klebsiella pneumoniae": "Klebsiella_pneumoniae",
+    "Staphylococcus aureus": "Staphylococcus_aureus",
 }
-
-[data-testid="stHeader"] {
-    background: #071426;
-}
-
-[data-testid="stSidebar"] {
-    background: #0B1B30;
-    border-right: 1px solid #294766;
-}
-
-[data-testid="stSidebar"] * {
-    color: #F4F0E6 !important;
-}
-
-h1, h2, h3, h4 {
-    color: #F4F0E6 !important;
-}
-
-p, label {
-    color: #C3D1E0;
-}
-
-.hero {
-    padding: 45px;
-    border-radius: 20px;
-    border: 1px solid #31516F;
-    background: linear-gradient(120deg, #122B48, #0C1C32);
-}
-
-.hero h1 {
-    font-size: 65px;
-    font-weight: 800;
-}
-
-.kicker {
-    color: #72DCD5;
-    letter-spacing: 3px;
-    font-size: 12px;
-    font-weight: bold;
-}
-
-.card {
-    background: #10233B;
-    border: 1px solid #2B4968;
-    border-radius: 15px;
-    padding: 22px;
-    min-height: 145px;
-}
-
-div.stButton > button,
-div.stDownloadButton > button {
-    background: #176B78;
-    color: white;
-    border: 1px solid #4C7194;
-    border-radius: 9px;
-    min-height: 42px;
-    font-weight: bold;
-}
-
-div.stButton > button:hover {
-    background: #2867A6;
-    color: white;
-    border-color: #91D5FF;
-}
-
-[data-testid="stMetric"] {
-    background: #10233B;
-    border: 1px solid #2B4968;
-    padding: 15px;
-    border-radius: 12px;
-}
-
-[data-testid="stMetricValue"] {
-    color: #F4F0E6;
-}
-
-[data-testid="stMetricLabel"] {
-    color: #B9C9DC;
-}
-
-[data-testid="stFileUploader"] {
-    background: #10233B;
-    border: 1px dashed #547493;
-    border-radius: 12px;
-    padding: 12px;
-}
-
-hr {
-    border-color: #294766;
-}
-</style>
-""", unsafe_allow_html=True)
 
 
 # ============================================================
-# SAFE DATAFRAME DISPLAY — PYARROW ERROR FIX
+# THEME
 # ============================================================
 
-def safe_dataframe(df):
+st.markdown(
     """
-    Create a display-only DataFrame containing plain Python strings.
-    This avoids mixed-type Pandas/PyArrow conversion errors.
-    The original analysis results are not modified.
-    """
-
-    if df is None:
-        return pd.DataFrame()
-
-    safe = pd.DataFrame(df).copy()
-
-    # Ensure column labels are strings and unique.
-    new_columns = []
-    seen = {}
-
-    for column in safe.columns:
-        name = str(column)
-        count = seen.get(name, 0)
-        seen[name] = count + 1
-
-        if count:
-            name = f"{name}_{count + 1}"
-
-        new_columns.append(name)
-
-    safe.columns = new_columns
-
-    def clean_value(value):
-
-        if value is None:
-            return ""
-
-        # Handle missing scalar values safely.
-        try:
-            missing = pd.isna(value)
-
-            if not hasattr(missing, "__len__") and bool(missing):
-                return ""
-
-        except (TypeError, ValueError):
-            pass
-
-        # Convert nested objects into readable JSON strings.
-        if isinstance(value, (dict, list, tuple, set)):
-            return json.dumps(
-                value,
-                default=str,
-                ensure_ascii=False
-            )
-
-        if isinstance(value, bytes):
-            return value.decode(
-                "utf-8",
-                errors="replace"
-            )
-
-        return str(value)
-
-    # Use ordinary Python strings with object dtype.
-    for position in range(len(safe.columns)):
-
-        cleaned = [
-            clean_value(value)
-            for value in safe.iloc[:, position].tolist()
-        ]
-
-        safe.iloc[:, position] = pd.Series(
-            cleaned,
-            index=safe.index,
-            dtype=object
-        )
-
-    return safe
-
-
-def show_dataframe(df):
-
-    display_df = safe_dataframe(df)
-
-    try:
-
-        st.dataframe(
-            display_df,
-            use_container_width=True,
-            hide_index=True
-        )
-
-    except (TypeError, ValueError, RuntimeError):
-
-        # Fallback if Streamlit's interactive table conversion fails.
-        st.table(display_df)
-
-
-# ============================================================
-# DNA ANIMATION
-# ============================================================
-
-def dna_animation():
-
-    rungs = ""
-
-    for i in range(15):
-
-        rungs += (
-            f'<div style="position:absolute;left:10px;'
-            f'top:{i*18}px;width:110px;height:3px;'
-            f'background:#BBDDF5;border-radius:5px;"></div>'
-        )
-
-    st.markdown(f"""
     <style>
-    @keyframes spinDNA {{
-        from {{ transform: rotateY(0deg); }}
-        to {{ transform: rotateY(360deg); }}
-    }}
+    .stApp {
+        background-color: #11111B;
+        color: #F3F0FF;
+    }
 
-    .dna {{
-        width:130px;
-        height:270px;
-        margin:auto;
-        position:relative;
-        transform-style:preserve-3d;
-        animation:spinDNA 8s linear infinite;
-    }}
+    [data-testid="stSidebar"] {
+        background-color: #191827;
+    }
 
-    .dna-rail {{
-        position:absolute;
-        left:62px;
-        height:270px;
-        width:6px;
-        border-radius:10px;
-        background:linear-gradient(#8EC5FF,#F4F0E6,#72DCD5);
-    }}
+    h1, h2, h3 {
+        color: #F3F0FF;
+    }
+
+    p, label {
+        color: #C4C0D8;
+    }
+
+    [data-testid="stMetric"] {
+        background-color: #252139;
+        border: 1px solid #494064;
+        border-radius: 12px;
+        padding: 15px;
+    }
+
+    [data-testid="stMetricValue"] {
+        color: #F3F0FF;
+    }
+
+    [data-testid="stMetricLabel"] {
+        color: #B9B4D0;
+    }
+
+    div.stButton > button {
+        background-color: #7654D5;
+        color: white;
+        border: 1px solid #A78BFA;
+        border-radius: 9px;
+        min-height: 42px;
+        font-weight: 700;
+    }
+
+    div.stButton > button:hover {
+        background-color: #6240BB;
+        color: white;
+        border-color: #C4B5FD;
+    }
+
+    div.stDownloadButton > button {
+        background-color: #242139;
+        color: #C4B5FD;
+        border: 1px solid #68539D;
+        border-radius: 9px;
+    }
+
+    [data-testid="stFileUploader"] {
+        background-color: #1D1C2D;
+        border: 1px dashed #7662A9;
+        border-radius: 12px;
+        padding: 12px;
+    }
+
+    hr {
+        border-color: #39334F;
+    }
     </style>
-
-    <div style="height:300px;display:flex;align-items:center;
-    justify-content:center;perspective:700px;">
-      <div class="dna">
-        <div class="dna-rail"></div>
-        {rungs}
-      </div>
-    </div>
-    """, unsafe_allow_html=True)
+    """,
+    unsafe_allow_html=True
+)
 
 
 # ============================================================
-# RESULTS
+# COMMON PAGE ELEMENTS
+# ============================================================
+
+def page_header(title):
+
+    st.title(title)
+
+    st.caption(
+        "RESISTSCAN  |  GENOMIC ANALYSIS PLATFORM"
+    )
+
+    st.divider()
+
+
+def page_footer():
+
+    st.divider()
+
+    st.caption(
+        "RESISTSCAN · NCBI AMRFinderPlus · Research prototype only"
+    )
+
+
+# ============================================================
+# INTERACTIVE 3D DNA DOUBLE HELIX
+# ============================================================
+
+def create_dna_helix():
+
+    turns = 4
+    height = 9
+    radius = 1.4
+    steps = 300
+
+    x_blue, y_blue, z_blue = [], [], []
+    x_pink, y_pink, z_pink = [], [], []
+
+    # Generate DNA strands
+
+    for i in range(steps + 1):
+
+        t = i / steps
+        angle = 2 * math.pi * turns * t
+        y = height * (t - 0.5)
+
+        x_blue.append(radius * math.cos(angle))
+        y_blue.append(y)
+        z_blue.append(radius * math.sin(angle))
+
+        x_pink.append(radius * math.cos(angle + math.pi))
+        y_pink.append(y)
+        z_pink.append(radius * math.sin(angle + math.pi))
+
+    fig = go.Figure()
+
+    # First strand
+
+    fig.add_trace(
+        go.Scatter3d(
+            x=x_blue,
+            y=y_blue,
+            z=z_blue,
+            mode="lines",
+            line=dict(
+                color="#22D3EE",
+                width=9
+            ),
+            name="DNA strand 1",
+            hoverinfo="skip"
+        )
+    )
+
+    # Second strand
+
+    fig.add_trace(
+        go.Scatter3d(
+            x=x_pink,
+            y=y_pink,
+            z=z_pink,
+            mode="lines",
+            line=dict(
+                color="#EC4899",
+                width=9
+            ),
+            name="DNA strand 2",
+            hoverinfo="skip"
+        )
+    )
+
+    # Base pairs
+
+    rung_x, rung_y, rung_z = [], [], []
+
+    rung_count = 45
+
+    for i in range(rung_count):
+
+        t = i / (rung_count - 1)
+
+        angle = 2 * math.pi * turns * t
+        y = height * (t - 0.5)
+
+        x1 = radius * math.cos(angle)
+        z1 = radius * math.sin(angle)
+
+        x2 = radius * math.cos(angle + math.pi)
+        z2 = radius * math.sin(angle + math.pi)
+
+        rung_x.extend([x1, x2, None])
+        rung_y.extend([y, y, None])
+        rung_z.extend([z1, z2, None])
+
+    fig.add_trace(
+        go.Scatter3d(
+            x=rung_x,
+            y=rung_y,
+            z=rung_z,
+            mode="lines",
+            line=dict(
+                color="#E0D7FF",
+                width=4
+            ),
+            name="Base pairs",
+            hoverinfo="skip"
+        )
+    )
+
+    # Strand particles
+
+    fig.add_trace(
+        go.Scatter3d(
+            x=x_blue[::8],
+            y=y_blue[::8],
+            z=z_blue[::8],
+            mode="markers",
+            marker=dict(
+                size=3,
+                color="#67E8F9"
+            ),
+            showlegend=False,
+            hoverinfo="skip"
+        )
+    )
+
+    fig.add_trace(
+        go.Scatter3d(
+            x=x_pink[::8],
+            y=y_pink[::8],
+            z=z_pink[::8],
+            mode="markers",
+            marker=dict(
+                size=3,
+                color="#F9A8D4"
+            ),
+            showlegend=False,
+            hoverinfo="skip"
+        )
+    )
+
+    # Camera rotation frames
+
+    frame_count = 72
+    frames = []
+
+    for i in range(frame_count):
+
+        angle = 2 * math.pi * i / frame_count
+
+        camera_eye = dict(
+            x=1.8 * math.cos(angle),
+            y=0.3,
+            z=1.8 * math.sin(angle)
+        )
+
+        frames.append(
+            go.Frame(
+                name=str(i),
+                layout=go.Layout(
+                    scene=dict(
+                        camera=dict(
+                            eye=camera_eye
+                        )
+                    )
+                )
+            )
+        )
+
+    fig.frames = frames
+
+    # Chart layout
+
+    fig.update_layout(
+        height=500,
+
+        paper_bgcolor="#11111B",
+        plot_bgcolor="#11111B",
+
+        margin=dict(
+            l=0,
+            r=0,
+            t=10,
+            b=45
+        ),
+
+        font=dict(
+            color="#EDEAFF"
+        ),
+
+        legend=dict(
+            orientation="h",
+            y=-0.02,
+            x=0.1
+        ),
+
+        scene=dict(
+            bgcolor="#11111B",
+
+            xaxis=dict(
+                visible=False,
+                range=[-2.5, 2.5]
+            ),
+
+            yaxis=dict(
+                visible=False,
+                range=[-5.5, 5.5]
+            ),
+
+            zaxis=dict(
+                visible=False,
+                range=[-2.5, 2.5]
+            ),
+
+            aspectmode="manual",
+
+            aspectratio=dict(
+                x=0.7,
+                y=1.8,
+                z=0.7
+            ),
+
+            camera=dict(
+                eye=dict(
+                    x=1.8,
+                    y=0.3,
+                    z=0
+                )
+            )
+        ),
+
+        # Animation buttons
+
+        updatemenus=[
+            dict(
+                type="buttons",
+                showactive=False,
+
+                x=0.5,
+                y=-0.15,
+
+                xanchor="center",
+                yanchor="top",
+
+                buttons=[
+
+                    dict(
+                        label="▶ Spin DNA",
+                        method="animate",
+
+                        args=[
+                            None,
+                            {
+                                "frame": {
+                                    "duration": 65,
+                                    "redraw": True
+                                },
+                                "transition": {
+                                    "duration": 0
+                                },
+                                "fromcurrent": True,
+                                "mode": "immediate"
+                            }
+                        ]
+                    ),
+
+                    dict(
+                        label="⏸ Pause",
+                        method="animate",
+
+                        args=[
+                            [None],
+                            {
+                                "frame": {
+                                    "duration": 0,
+                                    "redraw": False
+                                },
+                                "transition": {
+                                    "duration": 0
+                                },
+                                "mode": "immediate"
+                            }
+                        ]
+                    )
+                ]
+            )
+        ]
+    )
+
+    return fig
+
+
+# ============================================================
+# RESULTS DISPLAY
 # ============================================================
 
 def display_results(report, filename):
@@ -310,35 +466,38 @@ def display_results(report, filename):
 
     for col, (label, value) in zip(cols, metrics):
 
-        try:
-            formatted = f"{int(value):,}"
-        except (TypeError, ValueError):
-            formatted = str(value)
-
-        col.metric(label, formatted)
+        col.metric(
+            label,
+            f"{value:,}"
+        )
 
     genes = report["gene_results"]
     points = report["point_results"]
-    summary = report["antibiotic_summary"]
+
+    summary = report["antibiotic_summary"].copy()
+
+    summary = summary.rename(
+        columns={
+            "antibiotic_class": "Antibiotic class",
+            "class": "Antibiotic class",
+            "subclass": "Subclass",
+            "supporting_markers": "Supporting markers",
+            "highest_confidence": "Highest confidence",
+            "marker_count": "Marker count"
+        }
+    )
 
     st.divider()
 
-    st.subheader("Antibiotics potentially affected")
+    st.subheader("Antibiotic classes potentially affected")
 
-    if summary is not None and not summary.empty:
+    if not summary.empty:
 
-        # Safe display copy; original data remains unchanged.
-        show_dataframe(summary)
-
-        # Keep original data for chart calculations.
-        chart_data = summary.copy()
-
-        if "Marker count" in chart_data.columns:
-
-            chart_data["Marker count"] = pd.to_numeric(
-                chart_data["Marker count"],
-                errors="coerce"
-            )
+        st.dataframe(
+            summary,
+            use_container_width=True,
+            hide_index=True
+        )
 
         required_columns = {
             "Antibiotic class",
@@ -346,32 +505,32 @@ def display_results(report, filename):
             "Highest confidence"
         }
 
-        if required_columns.issubset(chart_data.columns):
+        if required_columns.issubset(summary.columns):
 
-            chart_data = chart_data.dropna(
-                subset=["Marker count"]
+            fig = px.bar(
+                summary,
+                x="Antibiotic class",
+                y="Marker count",
+                color="Highest confidence",
+                template="plotly_dark",
+                title="Candidate marker distribution",
+                color_discrete_sequence=[
+                    "#A78BFA",
+                    "#45D9E8",
+                    "#7C6FEA"
+                ]
             )
 
-            if not chart_data.empty:
+            fig.update_layout(
+                paper_bgcolor="#1D1C2D",
+                plot_bgcolor="#1D1C2D",
+                font_color="#EDEAFF"
+            )
 
-                fig = px.bar(
-                    chart_data,
-                    x="Antibiotic class",
-                    y="Marker count",
-                    color="Highest confidence",
-                    template="plotly_dark"
-                )
-
-                fig.update_layout(
-                    paper_bgcolor="#10233B",
-                    plot_bgcolor="#10233B",
-                    font_color="#F4F0E6"
-                )
-
-                st.plotly_chart(
-                    fig,
-                    use_container_width=True
-                )
+            st.plotly_chart(
+                fig,
+                use_container_width=True
+            )
 
     else:
 
@@ -379,17 +538,19 @@ def display_results(report, filename):
             "No antibiotic classes were flagged."
         )
 
-    # --------------------------------------------------------
-    # ACQUIRED RESISTANCE GENES
-    # --------------------------------------------------------
+    # Gene matches
 
     st.divider()
 
-    st.subheader("Acquired resistance gene matches")
+    st.subheader("Candidate resistance gene markers")
 
-    if genes is not None and not genes.empty:
+    if not genes.empty:
 
-        show_dataframe(genes)
+        st.dataframe(
+            genes,
+            use_container_width=True,
+            hide_index=True
+        )
 
         st.download_button(
             "Download gene matches CSV",
@@ -401,20 +562,22 @@ def display_results(report, filename):
     else:
 
         st.info(
-            "No reportable acquired gene matches found."
+            "No reportable acquired gene markers were found."
         )
 
-    # --------------------------------------------------------
-    # POINT MUTATIONS
-    # --------------------------------------------------------
+    # Point mutations
 
     st.divider()
 
-    st.subheader("Point-mutation loci")
+    st.subheader("Point-mutation resistance loci")
 
-    if points is not None and not points.empty:
+    if not points.empty:
 
-        show_dataframe(points)
+        st.dataframe(
+            points,
+            use_container_width=True,
+            hide_index=True
+        )
 
         st.download_button(
             "Download mutation results CSV",
@@ -426,41 +589,49 @@ def display_results(report, filename):
     else:
 
         st.info(
-            "No reportable point-mutation loci found."
+            "No reportable point-mutation loci were found."
         )
 
-    # --------------------------------------------------------
-    # HTML REPORT
-    # --------------------------------------------------------
+    # Full report
 
     st.divider()
 
     st.subheader("Download full report")
 
-    html = build_html_report(
+    html_report = build_html_report(
         report,
         filename
     )
 
     st.download_button(
         "Download HTML report",
-        html.encode("utf-8"),
+        html_report.encode("utf-8"),
         "resistscan_report.html",
-        "text/html"
+        "text/html",
+        use_container_width=True
     )
 
-    # --------------------------------------------------------
-    # DIAGNOSTICS
-    # --------------------------------------------------------
+    # Diagnostics
 
     with st.expander("Technical diagnostics"):
 
-        diagnostics = report.get("diagnostics", {})
+        st.json(
+            report.get("diagnostics", {})
+        )
 
-        try:
-            st.json(diagnostics)
-        except Exception:
-            st.text(str(diagnostics))
+    if report.get("warnings"):
+
+        with st.expander("Important interpretation notes"):
+
+            for warning in report["warnings"]:
+
+                st.warning(warning)
+
+    st.info(
+        "Genetic marker detection does not establish "
+        "phenotypic antibiotic resistance. Laboratory "
+        "validation is required for clinical interpretation."
+    )
 
 
 # ============================================================
@@ -469,13 +640,15 @@ def display_results(report, filename):
 
 with st.sidebar:
 
-    st.markdown("## 🧬 RESISTSCAN")
+    st.title("🧬 RESISTSCAN")
 
-    st.caption("GENOMIC ANALYSIS PLATFORM")
+    st.caption(
+        "GENOMIC ANALYSIS PLATFORM"
+    )
 
     st.divider()
 
-    st.markdown("### NAVIGATION")
+    st.subheader("NAVIGATION")
 
     st.button(
         "⌂  Home",
@@ -507,9 +680,9 @@ with st.sidebar:
 
     st.divider()
 
-    st.markdown("### ENGINE STATUS")
+    st.subheader("ENGINE STATUS")
 
-    st.success("Interface ready")
+    st.success("Interface Ready")
 
     if st.session_state.report is not None:
 
@@ -521,9 +694,9 @@ with st.sidebar:
 
     st.divider()
 
-    st.caption("REFERENCE")
+    st.caption("ANALYSIS ENGINE")
 
-    st.write("NCBI Reference Gene Catalog")
+    st.write("NCBI AMRFinderPlus")
 
     st.caption(
         "Research prototype — not for clinical use."
@@ -536,84 +709,114 @@ with st.sidebar:
 
 if st.session_state.page == "Home":
 
-    left, right = st.columns([1.5, 0.8])
+    page_header("Genomic Intelligence Dashboard")
+
+    left, right = st.columns([1.2, 1])
 
     with left:
 
-        st.markdown("""
-        <div class="hero">
-            <div class="kicker">GENOMIC ANALYSIS PLATFORM</div>
-            <h1>ResistScan</h1>
-            <p>
-            Analyze bacterial genome sequences and identify
-            candidate antimicrobial resistance markers using
-            a local reference catalog.
-            </p>
-            <br>
-            NCBI Reference Catalog &nbsp; | &nbsp;
-            FASTA Analysis &nbsp; | &nbsp;
-            Research Prototype
-        </div>
-        """, unsafe_allow_html=True)
+        st.markdown(
+            "### GENOMIC ANALYSIS PLATFORM"
+        )
+
+        st.title("RESISTSCAN")
+
+        st.subheader(
+            "Explore antimicrobial resistance markers."
+        )
+
+        st.write(
+            "Analyze bacterial genome sequences and identify "
+            "candidate antimicrobial resistance markers using "
+            "NCBI AMRFinderPlus."
+        )
+
+        st.write("")
+
+        st.markdown("**Platform capabilities**")
+
+        st.write("🧬  FASTA genome screening")
+
+        st.write("🔬  Candidate resistance gene detection")
+
+        st.write("⚙️  Organism-dependent mutation screening")
+
+        st.write("📊  Results visualization and reports")
+
+        st.write("")
+
+        st.button(
+            "Start Genome Analysis →",
+            use_container_width=True,
+            on_click=navigate,
+            args=("Analysis",)
+        )
 
     with right:
 
-        dna_animation()
+        st.plotly_chart(
+            create_dna_helix(),
+            use_container_width=True,
+            config={
+                "displayModeBar": False,
+                "scrollZoom": False
+            }
+        )
 
-    st.markdown(
-        '<div class="kicker">01 / OVERVIEW</div>',
-        unsafe_allow_html=True
-    )
+        st.caption(
+            "Interactive 3D DNA double helix · Drag to rotate or use Spin DNA"
+        )
 
-    st.title("Genomic analysis, made clearer")
+    st.divider()
 
-    st.write(
-        "Upload a FASTA file, scan for candidate markers, "
-        "and review the results."
-    )
+    st.subheader("Platform capabilities")
 
     c1, c2, c3 = st.columns(3)
 
     with c1:
 
-        st.markdown("""
-        <div class="card">
-        <h2>01</h2>
-        <h3>Genome screening</h3>
-        <p>Upload a bacterial genome in FASTA format.</p>
-        </div>
-        """, unsafe_allow_html=True)
+        st.markdown("### 🧬 Genome Screening")
+
+        st.write(
+            "Upload bacterial genome sequences "
+            "in FASTA format."
+        )
 
     with c2:
 
-        st.markdown("""
-        <div class="card">
-        <h2>02</h2>
-        <h3>Marker results</h3>
-        <p>Review candidate genes and mutation-associated loci.</p>
-        </div>
-        """, unsafe_allow_html=True)
+        st.markdown("### 🔬 Marker Detection")
+
+        st.write(
+            "Explore candidate resistance genes "
+            "and applicable mutation loci."
+        )
 
     with c3:
 
-        st.markdown("""
-        <div class="card">
-        <h2>03</h2>
-        <h3>Reports</h3>
-        <p>Explore results and download reports.</p>
-        </div>
-        """, unsafe_allow_html=True)
+        st.markdown("### 📄 Research Reports")
+
+        st.write(
+            "Review results and download "
+            "analysis reports."
+        )
 
     st.divider()
 
-    st.subheader("Start a new analysis")
+    st.subheader("Research-focused genomic screening")
 
-    st.button(
-        "Open genome analysis →",
-        use_container_width=True,
-        on_click=navigate,
-        args=("Analysis",)
+    st.write(
+        "ResistScan is a research prototype designed "
+        "to explore candidate antimicrobial resistance "
+        "markers in bacterial genome sequences."
     )
+
+    st.warning(
+        "This platform is not a clinical diagnostic tool. "
+        "Its findings must not be used alone to select "
+        "antibiotic treatment."
+    )
+
+    page_footer()
 
 
 # ============================================================
@@ -622,35 +825,72 @@ if st.session_state.page == "Home":
 
 elif st.session_state.page == "Analysis":
 
-    st.markdown(
-        '<div class="kicker">01 / INPUT</div>',
-        unsafe_allow_html=True
-    )
+    page_header("Genome Analysis Workspace")
 
-    st.title("Genome analysis")
+    st.subheader("01 / INPUT")
+
+    st.title("Analyze a bacterial genome")
 
     st.write(
-        "Upload a bacterial genome FASTA file."
+        "Select the organism and upload its genome FASTA file."
     )
+
+    selected_organism = st.selectbox(
+        "Select organism",
+        options=list(ORGANISM_OPTIONS.keys()),
+        index=list(ORGANISM_OPTIONS.keys()).index(
+            st.session_state.selected_organism
+        ),
+        key="organism_selector",
+        help=(
+            "Choose the organism matching your uploaded genome. "
+            "An incorrect organism selection may affect "
+            "organism-dependent screening."
+        )
+    )
+
+    st.session_state.selected_organism = selected_organism
+
+    organism_value = ORGANISM_OPTIONS[selected_organism]
+
+    if organism_value is None:
+
+        st.info(
+            "Organism not specified. Organism-dependent "
+            "point-mutation screening may be limited."
+        )
+
+    else:
+
+        st.success(
+            f"Selected organism: {selected_organism}"
+        )
+
+    st.divider()
+
+    st.subheader("Upload genome FASTA")
 
     uploaded = st.file_uploader(
         "Choose FASTA file",
-        type=["fasta", "fa", "fna", "fas"]
+        type=["fasta", "fa", "fna", "fas"],
+        help="Upload a bacterial genome sequence in FASTA format."
     )
 
     if uploaded is not None:
 
         st.success(
-            f"Selected: {uploaded.name}"
+            f"Selected file: {uploaded.name}"
         )
 
         st.caption(
             f"File size: "
-            f"{len(uploaded.getvalue()) / (1024*1024):.2f} MB"
+            f"{len(uploaded.getvalue()) / (1024 * 1024):.2f} MB"
         )
 
+        st.divider()
+
         if st.button(
-            "Run AMR analysis",
+            "🚀 Run AMR Analysis",
             type="primary",
             use_container_width=True
         ):
@@ -666,17 +906,22 @@ elif st.session_state.page == "Analysis":
                     suffix=".fasta"
                 ) as temp:
 
-                    temp.write(uploaded.getvalue())
+                    temp.write(
+                        uploaded.getvalue()
+                    )
 
                     temp_path = temp.name
 
                 progress.progress(20)
 
                 with st.spinner(
-                    "Scanning genome against NCBI reference markers..."
+                    "Running NCBI AMRFinderPlus genome analysis..."
                 ):
 
-                    result = analyze_fasta(temp_path)
+                    result = analyze_fasta(
+                        temp_path,
+                        organism=organism_value
+                    )
 
                 progress.progress(100)
 
@@ -689,7 +934,7 @@ elif st.session_state.page == "Analysis":
                 )
 
                 st.button(
-                    "View results →",
+                    "View Results →",
                     on_click=navigate,
                     args=("Results",)
                 )
@@ -721,9 +966,14 @@ elif st.session_state.page == "Analysis":
     with st.expander("Methodology"):
 
         st.write(
-            "ResistScan uses sequence seeds and ungapped identity "
-            "matching. It is not a full gapped sequence aligner."
+            "ResistScan uses NCBI AMRFinderPlus to identify "
+            "known antimicrobial resistance genes and, when "
+            "an organism is specified, applicable resistance "
+            "point mutations. Results depend on the selected "
+            "organism, database version and input sequence quality."
         )
+
+    page_footer()
 
 
 # ============================================================
@@ -732,14 +982,17 @@ elif st.session_state.page == "Analysis":
 
 elif st.session_state.page == "Results":
 
-    st.markdown(
-        '<div class="kicker">02 / RESULTS</div>',
-        unsafe_allow_html=True
-    )
+    page_header("Genomic Analysis Results")
+
+    st.subheader("02 / RESULTS")
 
     st.title("Analysis results")
 
     if st.session_state.report is not None:
+
+        st.caption(
+            f"Input file: {st.session_state.filename}"
+        )
 
         display_results(
             st.session_state.report,
@@ -758,6 +1011,8 @@ elif st.session_state.page == "Results":
             args=("Analysis",)
         )
 
+    page_footer()
+
 
 # ============================================================
 # ABOUT PAGE
@@ -765,44 +1020,80 @@ elif st.session_state.page == "Results":
 
 elif st.session_state.page == "About":
 
-    st.markdown(
-        '<div class="kicker">03 / PROJECT</div>',
-        unsafe_allow_html=True
-    )
+    page_header("About ResistScan")
 
-    st.title("About ResistScan")
+    st.subheader("03 / PROJECT")
+
+    st.title("About the platform")
 
     st.write(
-        "ResistScan is a research prototype that screens bacterial "
-        "genomic FASTA sequences against a locally stored NCBI "
-        "Reference Gene Catalog."
+        "ResistScan is a research prototype that screens "
+        "bacterial genomic FASTA sequences using "
+        "NCBI AMRFinderPlus."
     )
+
+    st.divider()
 
     st.subheader("Main features")
 
+    c1, c2 = st.columns(2)
+
+    with c1:
+
+        st.markdown("### 🧬 Genome screening")
+
+        st.write(
+            "Upload bacterial genome sequences "
+            "in FASTA format."
+        )
+
+    with c2:
+
+        st.markdown("### 🔬 Resistance markers")
+
+        st.write(
+            "Explore candidate acquired resistance genes "
+            "and applicable point mutations."
+        )
+
+    c3, c4 = st.columns(2)
+
+    with c3:
+
+        st.markdown("### 📊 Data exploration")
+
+        st.write(
+            "Review genome statistics, marker tables "
+            "and antibiotic class associations."
+        )
+
+    with c4:
+
+        st.markdown("### 📄 Research reports")
+
+        st.write(
+            "Export gene matches, mutation results "
+            "and complete HTML reports."
+        )
+
+    st.divider()
+
+    st.subheader("Technology")
+
     st.markdown("""
-    - Candidate acquired resistance gene matches.
-    - Point-mutation-associated loci.
-    - Antibiotic class associations.
-    - CSV downloads.
-    - HTML analysis reports.
+    - **Analysis engine:** NCBI AMRFinderPlus
+    - **Application framework:** Streamlit
+    - **Data processing:** Python and Pandas
+    - **Visualization:** Plotly
+    - **3D visualization:** Plotly 3D
+    - **Input format:** FASTA
     """)
 
     st.warning(
         "ResistScan is not a clinical diagnostic tool. "
-        "It does not determine whether an antibiotic will work. "
-        "Results require validation using appropriate laboratory "
-        "methods before any clinical interpretation."
+        "Detection of a genetic marker does not establish "
+        "phenotypic antibiotic resistance or predict treatment "
+        "outcome. Appropriate laboratory validation is required."
     )
 
-
-# ============================================================
-# FOOTER
-# ============================================================
-
-st.markdown("""
-<hr>
-<div style="text-align:center;color:#91A8BF;padding:20px">
-RESISTSCAN · NCBI Reference Gene Catalog · Research prototype only
-</div>
-""", unsafe_allow_html=True)
+    page_footer()
