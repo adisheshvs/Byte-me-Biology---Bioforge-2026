@@ -2,5 +2,6 @@ curl
 tar
 ncbi-blast+
 hmmer
-libcurl4
+libcurl4-openssl-dev
+libgomp1
 perl
