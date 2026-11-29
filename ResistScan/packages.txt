@@ -1,1 +1,6 @@
-
+curl
+tar
+ncbi-blast+
+hmmer
+libcurl4
+perl
